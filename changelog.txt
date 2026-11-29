@@ -1,5 +1,8 @@
 == Changelog ==
 
+= 0.9.10.18 =
+* Updated the bundled HTML parser used for PDF generation (masterminds/html5) from 2.10.1 to 2.12.0. No change to how PDFs look. PHP 7.4 remains supported.
+
 = 0.9.10.17 =
 * Added an Activity Log for each company. The new `/crm/activity/` screen, linked from under Recent Actions on the Company Profile, lists everything done in the CRM: invoices created, edited, deleted, emailed or changing status; payments recorded or deleted; customers, Jobs and services added, edited or deleted; CSV imports; and company profile edits, imports and exports. It can be filtered by type, customer and date range, and entries are grouped by day. Entries for deleted records stay readable but no longer link anywhere. The log does not record which user performed an action, and it does not keep email addresses.
 * Added an Activity tab to the front-end customer profile, showing the customer's (and its Jobs') most recent entries with a link to the full log filtered to that customer.

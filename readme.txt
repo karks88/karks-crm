@@ -4,7 +4,7 @@ Tags: crm, invoicing, customers, invoices, billing
 Requires at least: 6.2
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 0.9.10.17
+Stable tag: 0.9.10.18
 License: GPLv3 or later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -95,6 +95,9 @@ It’s all about security and ease of maintenance. Building connections to payme
 
 
 == Changelog ==
+
+= 0.9.10.18 =
+* Updated the bundled HTML parser used for PDF generation (masterminds/html5) from 2.10.1 to 2.12.0. No change to how PDFs look. PHP 7.4 remains supported.
 
 = 0.9.10.17 =
 * Added an Activity Log for each company. The new `/crm/activity/` screen, linked from under Recent Actions on the Company Profile, lists everything done in the CRM: invoices created, edited, deleted, emailed or changing status; payments recorded or deleted; customers, Jobs and services added, edited or deleted; CSV imports; and company profile edits, imports and exports. It can be filtered by type, customer and date range, and entries are grouped by day. Entries for deleted records stay readable but no longer link anywhere. The log does not record which user performed an action, and it does not keep email addresses.
