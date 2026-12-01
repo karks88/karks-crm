@@ -102,6 +102,14 @@ The wp-admin Activity Log screen reuses the chip, filter, day-heading and list c
 | `.kcrm-bar-chart-bar` | The bar itself, height set inline per month's value. |
 | `.kcrm-bar-chart-label` | The month label under a bar. |
 | `.kcrm-bar-chart-value` | The month's total (with currency symbol), under its label. |
+| `.kcrm-top-customers` | The Customer Report's "Top Customers" `<ol>` (top 5 by revenue). |
+| `.kcrm-top-customer` | One customer's `<li>`. Font size steps down by rank via `:nth-child()` (28px for #1 down to 16px for #5; smaller on phones). |
+| `.kcrm-top-customer-line` | Wraps rank, name and revenue on one line (flex row). |
+| `.kcrm-top-customer-rank` | The rank number. |
+| `.kcrm-top-customer-name` | The customer name, truncated with an ellipsis if too long. |
+| `.kcrm-top-customer-revenue` | The revenue amount (with currency symbol). |
+| `.kcrm-top-customer-track` | Indented container for the bar, lined up under the name. |
+| `.kcrm-top-customer-bar` | The bar, width set inline as a % of the #1 customer's revenue. |
 
 ### Login form
 

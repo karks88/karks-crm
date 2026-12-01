@@ -36,6 +36,12 @@ class KCRM_Admin_Invoice_Types {
 			// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- action name only; delete() verifies the nonce itself.
 			$this->delete( absint( $_GET['id'] ) );
 		}
+
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- action name only; set_default() verifies the nonce itself.
+		if ( isset( $_GET['action'], $_GET['id'] ) && 'set_default' === $_GET['action'] ) {
+			// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- action name only; set_default() verifies the nonce itself.
+			$this->set_default( absint( $_GET['id'] ) );
+		}
 	}
 
 	private function save() {
@@ -53,6 +59,13 @@ class KCRM_Admin_Invoice_Types {
 		check_admin_referer( 'kcrm_delete_invoice_type_' . $id );
 		KCRM_Invoice_Type::delete( $id );
 		$this->redirect( array( 'kcrm_notice' => 'deleted' ) );
+	}
+
+	private function set_default( $id ) {
+		check_admin_referer( 'kcrm_default_invoice_type_' . $id );
+		$type = KCRM_Invoice_Type::find( $id );
+		$ok   = $type && KCRM_Invoice_Type::set_default( $type->type_key );
+		$this->redirect( array( 'kcrm_notice' => $ok ? 'default_set' : 'default_error' ) );
 	}
 
 	private function redirect( array $args = array() ) {
@@ -93,6 +106,8 @@ class KCRM_Admin_Invoice_Types {
 			'saved'   => array( 'success', __( 'Saved successfully.', 'karks-crm' ) ),
 			'deleted' => array( 'success', __( 'Deleted successfully.', 'karks-crm' ) ),
 			'error'   => array( 'error', __( 'Please enter a name for the invoice type.', 'karks-crm' ) ),
+			'default_set'   => array( 'success', __( 'Default invoice type updated.', 'karks-crm' ) ),
+			'default_error' => array( 'error', __( 'That invoice type no longer exists.', 'karks-crm' ) ),
 		);
 
 		if ( isset( $messages[ $notice ] ) ) {
@@ -102,9 +117,10 @@ class KCRM_Admin_Invoice_Types {
 	}
 
 	private function render_list() {
-		$types = KCRM_Invoice_Type::all_ordered();
+		$types       = KCRM_Invoice_Type::all_ordered();
+		$default_key = KCRM_Invoice_Type::default_key();
 		?>
-		<p><?php esc_html_e( 'These appear in the "Invoice Type" dropdown when creating or editing an invoice, in wp-admin and on the front end.', 'karks-crm' ); ?></p>
+		<p><?php esc_html_e( 'These appear in the "Invoice Type" dropdown when creating or editing an invoice, in wp-admin and on the front end. The default type is preselected on new invoices.', 'karks-crm' ); ?></p>
 		<table class="wp-list-table widefat fixed striped">
 			<thead>
 				<tr>
@@ -124,10 +140,17 @@ class KCRM_Admin_Invoice_Types {
 									<?php echo esc_html( $type->label ); ?>
 								</a>
 							</strong>
+							<?php if ( $type->type_key === $default_key ) : ?>
+								&mdash; <span class="post-state"><?php esc_html_e( 'Default', 'karks-crm' ); ?></span>
+							<?php endif; ?>
 						</td>
 						<td>
 							<a href="<?php echo esc_url( add_query_arg( array( 'page' => self::PAGE, 'view' => 'edit', 'id' => $type->id ), admin_url( 'admin.php' ) ) ); ?>"><?php esc_html_e( 'Edit', 'karks-crm' ); ?></a>
 							|
+							<?php if ( $type->type_key !== $default_key ) : ?>
+								<a href="<?php echo esc_url( wp_nonce_url( add_query_arg( array( 'page' => self::PAGE, 'action' => 'set_default', 'id' => $type->id ), admin_url( 'admin.php' ) ), 'kcrm_default_invoice_type_' . $type->id ) ); ?>"><?php esc_html_e( 'Set as Default', 'karks-crm' ); ?></a>
+								|
+							<?php endif; ?>
 							<a href="<?php echo esc_url( wp_nonce_url( add_query_arg( array( 'page' => self::PAGE, 'action' => 'delete', 'id' => $type->id ), admin_url( 'admin.php' ) ), 'kcrm_delete_invoice_type_' . $type->id ) ); ?>"
 								onclick="return confirm('<?php echo esc_js( __( 'Delete this invoice type? Invoices already using it keep showing it, but it will no longer be selectable for new ones.', 'karks-crm' ) ); ?>');">
 								<?php esc_html_e( 'Delete', 'karks-crm' ); ?>

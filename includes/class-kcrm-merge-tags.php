@@ -13,8 +13,8 @@ class KCRM_Merge_Tags {
 	/** @return array<string,string> Tag (without braces) => label, for help text in the settings form. */
 	public static function tags() {
 		return array(
-			'first_name'     => __( "Customer contact's first name", 'karks-crm' ),
-			'last_name'      => __( "Customer contact's last name", 'karks-crm' ),
+			'first_name'     => __( "Invoice recipient's first name (Send Invoices To, else primary contact)", 'karks-crm' ),
+			'last_name'      => __( "Invoice recipient's last name (Send Invoices To, else primary contact)", 'karks-crm' ),
 			'customer'       => __( "Customer's company name", 'karks-crm' ),
 			'service'        => __( "Invoice's type/service label", 'karks-crm' ),
 			'invoice_amount' => __( 'Invoice total, formatted with currency', 'karks-crm' ),
@@ -23,7 +23,12 @@ class KCRM_Merge_Tags {
 
 	/** @return string $template with every {{tag}} replaced with its resolved value for this invoice/customer. */
 	public static function replace( $template, $invoice, $customer, $company ) {
-		list( $first_name, $last_name ) = self::split_name( $customer ? $customer->contact_person : '' );
+		// Same rule as the email modal's To field: "Send Invoices To" on the customer profile overrides the primary contact when set.
+		$recipient_name = '';
+		if ( $customer ) {
+			$recipient_name = ! empty( $customer->invoice_recipient_name ) ? $customer->invoice_recipient_name : $customer->contact_person;
+		}
+		list( $first_name, $last_name ) = self::split_name( $recipient_name );
 
 		$currency = $company && $company->currency ? $company->currency : 'USD';
 

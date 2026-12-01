@@ -83,6 +83,27 @@ class KCRM_Company extends KCRM_Model_Base {
 		return KCRM_Colors::get()['primary'];
 	}
 
+	/** @return string This company's Currency Symbol setting, falling back to 'USD' if unset -- the same fallback the PDFs use. */
+	public static function currency_symbol( $company ) {
+		return $company && ! empty( $company->currency ) ? $company->currency : 'USD';
+	}
+
+	/**
+	 * An amount with this company's currency symbol, for on-screen display:
+	 * "$1,234.00", or "USD 1,234.00" (a space only when the symbol ends in a
+	 * letter). Negatives get KCRM_Invoice::format_money()'s accounting-style
+	 * parentheses around the whole thing: "($12.00)". Not for CSV exports,
+	 * which stay plain numbers. assets/js/admin.js's formatMoney() mirrors
+	 * this for the front-end totals it redraws live.
+	 */
+	public static function format_money( $amount, $company, $decimals = 2 ) {
+		$amount    = round( (float) $amount, $decimals );
+		$symbol    = self::currency_symbol( $company );
+		$separator = preg_match( '/\p{L}$/u', $symbol ) ? "\u{00A0}" : '';
+		$formatted = $symbol . $separator . number_format_i18n( abs( $amount ), $decimals );
+		return $amount < 0 ? "($formatted)" : $formatted;
+	}
+
 	/** @return string A sensible starting point for the Email Invoice template, shown until a company writes their own. */
 	public static function default_email_template() {
 		return "<p>Hi {{first_name}},</p>\n<p>Please find attached your invoice for {{service}}, totaling {{invoice_amount}}.</p>\n<p>Thank you for your business!</p>";

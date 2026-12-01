@@ -711,6 +711,73 @@ a.kcrm-card:focus .kcrm-card-arrow {
 	white-space: nowrap;
 }
 
+/*
+ * Customer Report's "Top Customers": one line per customer, font size
+ * stepping down by rank, with a bar under each sized relative to #1
+ * (width set inline, like .kcrm-bar-chart-bar's height).
+ */
+.kcrm-top-customers {
+	list-style: none;
+	margin: 1em 0 2.5em;
+	padding: 0;
+	max-width: 720px;
+}
+
+.kcrm-top-customer {
+	margin: 0 0 14px;
+	padding: 0;
+	line-height: 1.25;
+}
+
+.kcrm-top-customer:nth-child(1) { font-size: 28px; }
+.kcrm-top-customer:nth-child(2) { font-size: 24px; }
+.kcrm-top-customer:nth-child(3) { font-size: 21px; }
+.kcrm-top-customer:nth-child(4) { font-size: 18px; }
+.kcrm-top-customer:nth-child(5) { font-size: 16px; }
+
+.kcrm-top-customer-line {
+	display: flex;
+	align-items: baseline;
+	gap: .6em;
+}
+
+.kcrm-top-customer-rank {
+	flex: 0 0 1.2em;
+	font-size: .75em;
+	font-weight: 600;
+	color: #646970;
+	text-align: right;
+}
+
+.kcrm-top-customer-name {
+	flex: 1;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	color: var(--kcrm-color-primary-readable);
+}
+
+.kcrm-top-customer-revenue {
+	flex: 0 0 auto;
+	font-weight: 600;
+	white-space: nowrap;
+	color: var(--kcrm-color-accent-readable);
+}
+
+/* Indented to line up under the name (rank column width + gap), so the bar's inline % width is relative to the name/revenue span, not the whole line. */
+.kcrm-top-customer-track {
+	display: block;
+	margin: 6px 0 0 calc(1.2em * .75 + .6em);
+}
+
+.kcrm-top-customer-bar {
+	display: block;
+	height: 4px;
+	background: var(--kcrm-color-accent);
+	border-radius: 2px;
+}
+
 .kcrm-status {
 	display: inline-block;
 	padding: 2px 8px;
@@ -849,8 +916,9 @@ a.kcrm-card:focus .kcrm-card-arrow {
 	font-weight: 600;
 }
 
+/* Not the Taxable checkbox -- stretched to 100% it renders as a wide empty box. */
 .kcrm-front #kcrm-line-items select,
-.kcrm-front #kcrm-line-items input {
+.kcrm-front #kcrm-line-items input:not([type="checkbox"]) {
 	width: 100%;
 }
 
@@ -990,6 +1058,12 @@ a.kcrm-card:focus .kcrm-card-arrow {
 	.kcrm-bar-chart-value {
 		font-size: 9px;
 	}
+
+	.kcrm-top-customer:nth-child(1) { font-size: 22px; }
+	.kcrm-top-customer:nth-child(2) { font-size: 19px; }
+	.kcrm-top-customer:nth-child(3) { font-size: 17px; }
+	.kcrm-top-customer:nth-child(4) { font-size: 16px; }
+	.kcrm-top-customer:nth-child(5) { font-size: 15px; }
 }
 
 /*

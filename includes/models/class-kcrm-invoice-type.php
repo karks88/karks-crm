@@ -23,6 +23,9 @@ if ( ! defined( 'ABSPATH' ) ) {
  */
 class KCRM_Invoice_Type extends KCRM_Model_Base {
 
+	/** Site option holding the type_key preselected on new invoices -- site-wide, like the type list itself. */
+	const DEFAULT_OPTION = 'kcrm_default_invoice_type';
+
 	public static function table() {
 		return KCRM_DB::invoice_types();
 	}
@@ -45,6 +48,37 @@ class KCRM_Invoice_Type extends KCRM_Model_Base {
 			$options[ $row->type_key ] = $row->label;
 		}
 		return $options;
+	}
+
+	/**
+	 * The type_key preselected in the "Invoice Type" dropdown on a new
+	 * invoice: the user's choice (Invoice Types -> Set as Default) if that
+	 * type still exists, else Month/Year (seeded on every install), else
+	 * the first type in the list. A deleted default just falls through
+	 * here, so nothing needs to clear the option on delete.
+	 *
+	 * @return string
+	 */
+	public static function default_key() {
+		$options = self::options();
+		$chosen  = (string) get_option( self::DEFAULT_OPTION, '' );
+
+		if ( '' !== $chosen && isset( $options[ $chosen ] ) ) {
+			return $chosen;
+		}
+		if ( isset( $options[ KCRM_Invoice::TYPE_MONTH_YEAR ] ) ) {
+			return KCRM_Invoice::TYPE_MONTH_YEAR;
+		}
+		return $options ? (string) array_key_first( $options ) : KCRM_Invoice::TYPE_OTHER;
+	}
+
+	/** @return bool Whether $type_key was saved as the default (false if no such type). */
+	public static function set_default( $type_key ) {
+		if ( ! isset( self::options()[ $type_key ] ) ) {
+			return false;
+		}
+		update_option( self::DEFAULT_OPTION, $type_key, false );
+		return true;
 	}
 
 	/**

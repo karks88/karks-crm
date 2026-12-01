@@ -575,14 +575,15 @@ class KCRM_Admin_Invoices extends KCRM_Invoices_Controller {
 					<th><label for="invoice_type"><?php esc_html_e( 'Invoice Type', 'karks-crm' ); ?></label></th>
 					<td>
 						<select name="invoice_type" id="invoice_type">
+							<?php $default_type = KCRM_Invoice_Type::default_key(); ?>
 							<?php foreach ( KCRM_Invoice::types() as $key => $label ) : ?>
-								<option value="<?php echo esc_attr( $key ); ?>" <?php selected( $invoice ? $invoice->invoice_type : KCRM_Invoice::TYPE_OTHER, $key ); ?>><?php echo esc_html( $label ); ?></option>
+								<option value="<?php echo esc_attr( $key ); ?>" <?php selected( $invoice ? $invoice->invoice_type : $default_type, $key ); ?>><?php echo esc_html( $label ); ?></option>
 							<?php endforeach; ?>
 						</select>
 					</td>
 				</tr>
 				<?php
-				$month_year_value  = ( $invoice && $invoice->invoice_type_month ) ? $invoice->invoice_type_month : '';
+				$month_year_value  = $invoice ? (string) $invoice->invoice_type_month : current_time( 'Y-m' ); // New invoices start on the current month; an existing one keeps whatever it has, even blank.
 				$selected_month    = $month_year_value ? substr( $month_year_value, 5, 2 ) : '';
 				$selected_year     = $month_year_value ? substr( $month_year_value, 0, 4 ) : '';
 				?>

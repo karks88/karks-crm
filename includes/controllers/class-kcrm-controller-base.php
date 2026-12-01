@@ -39,6 +39,17 @@ abstract class KCRM_Controller_Base {
 		return KCRM_Context::get_current_company_id();
 	}
 
+	/** @var object|null|false The current company's row for money(), or false until first looked up. */
+	private $money_company = false;
+
+	/** KCRM_Company::format_money() with the current company's currency symbol -- for screens that only ever show the current company's amounts. */
+	protected function money( $amount, $decimals = 2 ) {
+		if ( false === $this->money_company ) {
+			$this->money_company = KCRM_Company::find( $this->current_company_id() );
+		}
+		return KCRM_Company::format_money( $amount, $this->money_company, $decimals );
+	}
+
 	/**
 	 * Reads $_POST[$key] through $sanitize when the key is present at all;
 	 * if it's missing entirely (as opposed to submitted-but-blank), falls

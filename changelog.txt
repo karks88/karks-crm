@@ -1,5 +1,16 @@
 == Changelog ==
 
+= 1.0.0 =
+* The front-end Customer Report now opens on a revenue ranking for the selected date range: total revenue, the number of customers with revenue, the top 5 customers (one per line, largest text for #1, with a bar showing each one's revenue relative to #1), and a table of every customer with revenue ranked highest first, showing % of total and outstanding balance. Jobs are rolled into their parent customer, and customers with no revenue in the range are left out. Click a customer in the table for their own report, which keeps the date range; an "All Customers" link goes back. The ranking has its own CSV export.
+* Amounts on the front end now show the company's Currency Symbol (e.g. "$1,234.00", or "USD 1,234.00" for a symbol ending in a letter), with negatives in parentheses. This covers Reports, invoices, customers, payments, services, Tools and the company overview, including the live totals on the invoice editor and Receive Payment form. CSV exports and wp-admin still show plain numbers.
+* Added a default invoice type. On Karks CRM → Invoice Types, the current default is marked "Default" and any other type can be chosen with "Set as Default". New invoices start on the default type, which is Month/Year until changed (previously new invoices always started on Other).
+* New Month/Year invoices now start on the current month and year instead of blank Month and Year fields. Existing invoices keep their saved values.
+* The {{first_name}} and {{last_name}} merge tags in the Email Invoice template now use the customer's "Send Invoices To" name when one is set, matching the email's To field. Otherwise they still use the primary contact.
+* Fixed the Revenue and Customer Report CSV exports ignoring the selected date range and always exporting This Year.
+* Fixed the line-item Taxable checkbox on the invoice edit screen being stretched into a wide empty box (wp-admin and front end).
+* Reworded the help text under the Email Invoice Template field, which said the template was shown "below" it.
+
+
 = 0.9.10.18 =
 * Updated the bundled HTML parser used for PDF generation (masterminds/html5) from 2.10.1 to 2.12.0. No change to how PDFs look. PHP 7.4 remains supported.
 

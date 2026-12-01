@@ -369,7 +369,7 @@ class KCRM_Admin_Companies extends KCRM_Companies_Controller {
 						);
 						?>
 						<p class="description">
-							<?php esc_html_e( 'Pre-fills the body when using "Email Invoice." Shown below is the default wording -- edit it to customize. Available merge tags:', 'karks-crm' ); ?>
+							<?php esc_html_e( 'The above text pre-fills the body when using "Email Invoice." Edit it to customize your emails. Available merge tags:', 'karks-crm' ); ?>
 							<?php foreach ( array_keys( KCRM_Merge_Tags::tags() ) as $kcrm_tag ) : ?>
 								<code>{{<?php echo esc_html( $kcrm_tag ); ?>}}</code>
 							<?php endforeach; ?>

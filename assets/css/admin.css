@@ -76,8 +76,9 @@
 	font-weight: 600;
 }
 
+/* Not the Taxable checkbox -- stretched to 100% it renders as a wide empty box. */
 #kcrm-line-items select,
-#kcrm-line-items input {
+#kcrm-line-items input:not([type="checkbox"]) {
 	width: 100%;
 }
 

@@ -300,7 +300,7 @@ class KCRM_Front_Customers extends KCRM_Customers_Controller {
 						<td><?php echo esc_html( $customer->contact_person ); ?></td>
 						<td><?php echo esc_html( $customer->email ); ?></td>
 						<td><span class="kcrm-status kcrm-status-<?php echo esc_attr( $customer->status ); ?>"><?php echo esc_html( $statuses[ $customer->status ] ?? $customer->status ); ?></span></td>
-						<td><?php echo esc_html( number_format_i18n( $balance, 2 ) ); ?></td>
+						<td><?php echo esc_html( $this->money( $balance ) ); ?></td>
 						<td>
 							<div class="kcrm-actions">
 								<a href="<?php echo esc_url( $this->screen_url( $this->nav_nonce_args( array( 'view' => 'edit', 'id' => $customer->id ) ) ) ); ?>"><?php esc_html_e( 'Edit', 'karks-crm' ); ?></a>
@@ -320,7 +320,7 @@ class KCRM_Front_Customers extends KCRM_Customers_Controller {
 							<td><?php echo esc_html( $job->contact_person ); ?></td>
 							<td><?php echo esc_html( $job->email ); ?></td>
 							<td><span class="kcrm-status kcrm-status-<?php echo esc_attr( $job->status ); ?>"><?php echo esc_html( $statuses[ $job->status ] ?? $job->status ); ?></span></td>
-							<td><?php echo esc_html( number_format_i18n( $job_balance, 2 ) ); ?></td>
+							<td><?php echo esc_html( $this->money( $job_balance ) ); ?></td>
 							<td>
 								<div class="kcrm-actions">
 									<a href="<?php echo esc_url( $this->screen_url( $this->nav_nonce_args( array( 'view' => 'edit', 'id' => $job->id ) ) ) ); ?>"><?php esc_html_e( 'Edit', 'karks-crm' ); ?></a>
@@ -704,7 +704,7 @@ class KCRM_Front_Customers extends KCRM_Customers_Controller {
 						<tr>
 							<td><a href="<?php echo esc_url( $this->screen_url( $this->nav_nonce_args( array( 'view' => 'edit', 'id' => $job->id ) ) ) ); ?>"><?php echo esc_html( $job->company_name ); ?></a></td>
 							<td><?php echo esc_html( $job->contact_person ); ?></td>
-							<td><?php echo esc_html( number_format_i18n( $job_balances[ (int) $job->id ], 2 ) ); ?></td>
+							<td><?php echo esc_html( $this->money( $job_balances[ (int) $job->id ] ) ); ?></td>
 						</tr>
 					<?php endforeach; ?>
 				</tbody>
@@ -731,11 +731,11 @@ class KCRM_Front_Customers extends KCRM_Customers_Controller {
 		<?php endif; ?>
 		<div class="kcrm-dashboard-cards">
 			<div class="kcrm-card">
-				<span class="kcrm-card-number"><?php echo esc_html( number_format_i18n( $balance, 2 ) ); ?></span>
+				<span class="kcrm-card-number"><?php echo esc_html( $this->money( $balance ) ); ?></span>
 				<span class="kcrm-card-label"><?php esc_html_e( 'Current Balance', 'karks-crm' ); ?></span>
 			</div>
 			<div class="kcrm-card">
-				<span class="kcrm-card-number"><?php echo esc_html( number_format_i18n( $this_year_total, 2 ) ); ?></span>
+				<span class="kcrm-card-number"><?php echo esc_html( $this->money( $this_year_total ) ); ?></span>
 				<span class="kcrm-card-label">
 					<?php
 					/* translators: %d: calendar year. */
@@ -744,7 +744,7 @@ class KCRM_Front_Customers extends KCRM_Customers_Controller {
 				</span>
 			</div>
 			<div class="kcrm-card">
-				<span class="kcrm-card-number"><?php echo esc_html( number_format_i18n( $last_year_total, 2 ) ); ?></span>
+				<span class="kcrm-card-number"><?php echo esc_html( $this->money( $last_year_total ) ); ?></span>
 				<span class="kcrm-card-label">
 					<?php
 					/* translators: %d: calendar year. */
@@ -753,7 +753,7 @@ class KCRM_Front_Customers extends KCRM_Customers_Controller {
 				</span>
 			</div>
 			<div class="kcrm-card">
-				<span class="kcrm-card-number"><?php echo esc_html( number_format_i18n( $lifetime_total, 2 ) ); ?></span>
+				<span class="kcrm-card-number"><?php echo esc_html( $this->money( $lifetime_total ) ); ?></span>
 				<span class="kcrm-card-label"><?php esc_html_e( 'Lifetime Revenue', 'karks-crm' ); ?></span>
 			</div>
 		</div>
@@ -897,15 +897,15 @@ class KCRM_Front_Customers extends KCRM_Customers_Controller {
 						<?php endif; ?>
 						<td><?php echo esc_html( $invoice->issue_date ); ?></td>
 						<td><?php echo esc_html( $invoice->due_date ); ?></td>
-						<td><?php echo esc_html( KCRM_Invoice::format_money( (float) $invoice->total ) ); ?></td>
-						<td><?php echo esc_html( KCRM_Invoice::format_money( $balance ) ); ?></td>
+						<td><?php echo esc_html( $this->money( (float) $invoice->total ) ); ?></td>
+						<td><?php echo esc_html( $this->money( $balance ) ); ?></td>
 						<td><span class="kcrm-status kcrm-status-<?php echo esc_attr( $invoice->status ); ?>"><?php echo esc_html( $all_statuses[ $invoice->status ] ?? $invoice->status ); ?></span></td>
 					</tr>
 				<?php endforeach; ?>
 			</tbody>
 		</table>
 		<?php if ( ! empty( $invoices ) ) : ?>
-			<p><strong><?php esc_html_e( 'Balance Owed (invoices shown above):', 'karks-crm' ); ?></strong> <?php echo esc_html( KCRM_Invoice::format_money( $total_balance ) ); ?></p>
+			<p><strong><?php esc_html_e( 'Balance Owed (invoices shown above):', 'karks-crm' ); ?></strong> <?php echo esc_html( $this->money( $total_balance ) ); ?></p>
 		<?php endif; ?>
 		<?php
 	}
@@ -958,7 +958,7 @@ class KCRM_Front_Customers extends KCRM_Customers_Controller {
 								<br><small><?php esc_html_e( 'Split payment', 'karks-crm' ); ?></small>
 							<?php endif; ?>
 						</td>
-						<td><?php echo esc_html( number_format_i18n( (float) $payment->amount, 2 ) ); ?></td>
+						<td><?php echo esc_html( $this->money( (float) $payment->amount ) ); ?></td>
 					</tr>
 				<?php endforeach; ?>
 			</tbody>
@@ -1000,7 +1000,7 @@ class KCRM_Front_Customers extends KCRM_Customers_Controller {
 		?>
 		<h3><?php esc_html_e( 'Receive Payment', 'karks-crm' ); ?></h3>
 		<p class="description"><?php esc_html_e( 'Enter a payment amount and split it across as many of these invoices as you like — amounts default to oldest-invoice-first once you enter a total, and can be edited per invoice before saving.', 'karks-crm' ); ?></p>
-		<form method="post" action="<?php echo esc_url( $this->screen_url() ); ?>" class="kcrm-front-form" id="kcrm-receive-payment-form">
+		<form method="post" action="<?php echo esc_url( $this->screen_url() ); ?>" class="kcrm-front-form" id="kcrm-receive-payment-form" data-kcrm-currency="<?php echo esc_attr( KCRM_Company::currency_symbol( KCRM_Company::find( $this->current_company_id() ) ) ); ?>">
 			<?php wp_nonce_field( 'kcrm_receive_payment' ); ?>
 			<input type="hidden" name="kcrm_action" value="receive_payment">
 			<input type="hidden" name="customer_id" value="<?php echo esc_attr( $primary_customer_id ); ?>">
@@ -1038,7 +1038,7 @@ class KCRM_Front_Customers extends KCRM_Customers_Controller {
 									?>
 								</td>
 							<?php endif; ?>
-							<td class="kcrm-receive-payment-balance" data-balance="<?php echo esc_attr( $balance ); ?>"><?php echo esc_html( KCRM_Invoice::format_money( $balance ) ); ?></td>
+							<td class="kcrm-receive-payment-balance" data-balance="<?php echo esc_attr( $balance ); ?>"><?php echo esc_html( $this->money( $balance ) ); ?></td>
 							<td><input type="number" step="0.01" min="0" max="<?php echo esc_attr( $balance ); ?>" name="allocation_amount[]" class="kcrm-receive-payment-amount"></td>
 						</tr>
 					<?php endforeach; ?>

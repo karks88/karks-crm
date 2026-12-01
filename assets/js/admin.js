@@ -16,16 +16,27 @@
 	}
 
 	/**
+	 * The company's currency symbol, from a data-kcrm-currency attribute the
+	 * front-end invoice/Receive Payment forms carry -- with a space after it
+	 * only if it ends in a letter ("USD 1.00" vs "$1.00"), matching
+	 * KCRM_Company::format_money(). '' in wp-admin, where amounts stay plain.
+	 */
+	function currencyPrefix() {
+		var symbol = $('[data-kcrm-currency]').first().attr('data-kcrm-currency') || '';
+		return /[A-Za-z]$/.test(symbol) ? symbol + ' ' : symbol;
+	}
+
+	/**
 	 * Wraps a negative amount in parentheses instead of a plain minus sign
 	 * (e.g. a discount line, or a heavily-discounted total) -- the standard
-	 * accounting convention, matching KCRM_Invoice::format_money() on the
-	 * PHP side.
+	 * accounting convention, matching KCRM_Invoice::format_money() /
+	 * KCRM_Company::format_money() on the PHP side.
 	 */
 	function formatMoney(amount) {
 		// Round first so a sub-cent negative (float drift) that rounds to zero
 		// doesn't get parenthesized as a misleading "(0.00)".
 		var value = Math.round((parseFloat(amount) || 0) * 100) / 100;
-		var formatted = Math.abs(value).toFixed(2);
+		var formatted = currencyPrefix() + Math.abs(value).toFixed(2);
 		return value < 0 ? '(' + formatted + ')' : formatted;
 	}
 
@@ -340,7 +351,7 @@
 			$amountInputs.each(function () {
 				total += parseFloat($(this).val()) || 0;
 			});
-			$('#kcrm-receive-payment-allocated').text(total.toFixed(2));
+			$('#kcrm-receive-payment-allocated').text(formatMoney(total));
 		}
 
 		$amountInputs.on('input', updateAllocatedTotal);

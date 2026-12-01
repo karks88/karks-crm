@@ -96,7 +96,7 @@ class KCRM_Front_Reports extends KCRM_Controller_Base {
 			<a class="kcrm-card" href="<?php echo esc_url( $this->screen_url( array( 'view' => 'revenue' ) ) ); ?>">
 				<h3><?php esc_html_e( 'Revenue', 'karks-crm' ); ?></h3>
 				<span class="dashicons dashicons-chart-line kcrm-card-icon"></span>
-				<span class="kcrm-card-number"><?php echo esc_html( number_format_i18n( $revenue_this_year, 2 ) ); ?></span>
+				<span class="kcrm-card-number"><?php echo esc_html( $this->money( $revenue_this_year ) ); ?></span>
 				<span class="kcrm-card-label">
 					<?php
 					/* translators: %d: calendar year. */
@@ -108,7 +108,7 @@ class KCRM_Front_Reports extends KCRM_Controller_Base {
 			<a class="kcrm-card" href="<?php echo esc_url( $this->screen_url( array( 'view' => 'aging' ) ) ); ?>">
 				<h3><?php esc_html_e( 'Aging', 'karks-crm' ); ?></h3>
 				<span class="dashicons dashicons-warning kcrm-card-icon"></span>
-				<span class="kcrm-card-number"><?php echo esc_html( number_format_i18n( $outstanding, 2 ) ); ?></span>
+				<span class="kcrm-card-number"><?php echo esc_html( $this->money( $outstanding ) ); ?></span>
 				<span class="kcrm-card-label"><?php esc_html_e( 'Outstanding Balance', 'karks-crm' ); ?> <span class="dashicons dashicons-arrow-right-alt2 kcrm-card-arrow"></span></span>
 			</a>
 			<a class="kcrm-card" href="<?php echo esc_url( $this->screen_url( array( 'view' => 'customer' ) ) ); ?>">
@@ -167,9 +167,6 @@ class KCRM_Front_Reports extends KCRM_Controller_Base {
 	}
 
 	private function render_revenue_report( $company_id ) {
-		$company  = KCRM_Company::find( $company_id );
-		$currency = $company && $company->currency ? $company->currency : 'USD';
-
 		list( $range, $date_from, $date_to ) = $this->resolve_date_range( 'kcrm_rev', 'this_year' );
 		$payments = KCRM_Payment::for_company( $company_id, $date_from, $date_to );
 		$total    = array_sum(
@@ -185,13 +182,13 @@ class KCRM_Front_Reports extends KCRM_Controller_Base {
 		?>
 		<div class="kcrm-dashboard-cards">
 			<div class="kcrm-card">
-				<span class="kcrm-card-number"><?php echo esc_html( number_format_i18n( $total, 2 ) ); ?></span>
+				<span class="kcrm-card-number"><?php echo esc_html( $this->money( $total ) ); ?></span>
 				<span class="kcrm-card-label"><?php esc_html_e( 'Revenue in Range', 'karks-crm' ); ?></span>
 			</div>
 		</div>
 
 		<h3><?php esc_html_e( 'Last 12 Months', 'karks-crm' ); ?></h3>
-		<?php $this->render_monthly_bar_chart( KCRM_Payment::monthly_totals_for_company( $company_id, 12 ), $currency ); ?>
+		<?php $this->render_monthly_bar_chart( KCRM_Payment::monthly_totals_for_company( $company_id, 12 ) ); ?>
 
 		<div class="kcrm-button-group">
 			<a class="kcrm-button kcrm-button-primary" href="<?php echo esc_url( $this->export_url( 'revenue', array( 'kcrm_rev_range' => $range, 'kcrm_rev_from' => $date_from, 'kcrm_rev_to' => $date_to ) ) ); ?>">
@@ -228,7 +225,7 @@ class KCRM_Front_Reports extends KCRM_Controller_Base {
 								<a href="<?php echo esc_url( KCRM_Front::endpoint_url( 'invoices', array( 'view' => 'edit', 'id' => $invoice->id ) ) ); ?>"><?php echo esc_html( $invoice->invoice_number ); ?></a>
 							<?php endif; ?>
 						</td>
-						<td><?php echo esc_html( number_format_i18n( (float) $payment->amount, 2 ) ); ?></td>
+						<td><?php echo esc_html( $this->money( (float) $payment->amount ) ); ?></td>
 						<td><?php echo esc_html( $payment->method ); ?></td>
 					</tr>
 				<?php endforeach; ?>
@@ -238,10 +235,9 @@ class KCRM_Front_Reports extends KCRM_Controller_Base {
 	}
 
 	/**
-	 * @param array  $months   List of [ 'label' => 'Jan 2026', 'total' => 1234.56 ], oldest first (see KCRM_Payment::monthly_totals_for_company()).
-	 * @param string $currency The company's Currency Symbol setting, prefixed onto each month's value.
+	 * @param array $months List of [ 'label' => 'Jan 2026', 'total' => 1234.56 ], oldest first (see KCRM_Payment::monthly_totals_for_company()).
 	 */
-	private function render_monthly_bar_chart( array $months, $currency ) {
+	private function render_monthly_bar_chart( array $months ) {
 		$max = 0.0;
 		foreach ( $months as $month ) {
 			$max = max( $max, $month['total'] );
@@ -251,9 +247,9 @@ class KCRM_Front_Reports extends KCRM_Controller_Base {
 			<?php foreach ( $months as $month ) : ?>
 				<?php $pct = $max > 0 ? round( ( $month['total'] / $max ) * 100 ) : 0; ?>
 				<div class="kcrm-bar-chart-col">
-					<div class="kcrm-bar-chart-bar" style="height: <?php echo esc_attr( $pct ); ?>%;" title="<?php echo esc_attr( $month['label'] . ': ' . $currency . ' ' . number_format_i18n( $month['total'], 2 ) ); ?>"></div>
+					<div class="kcrm-bar-chart-bar" style="height: <?php echo esc_attr( $pct ); ?>%;" title="<?php echo esc_attr( $month['label'] . ': ' . $this->money( $month['total'] ) ); ?>"></div>
 					<span class="kcrm-bar-chart-label"><?php echo esc_html( $month['label'] ); ?></span>
-					<span class="kcrm-bar-chart-value"><?php echo esc_html( $currency . ' ' . number_format_i18n( $month['total'], 0 ) ); ?></span>
+					<span class="kcrm-bar-chart-value"><?php echo esc_html( $this->money( $month['total'], 0 ) ); ?></span>
 				</div>
 			<?php endforeach; ?>
 		</div>
@@ -269,9 +265,20 @@ class KCRM_Front_Reports extends KCRM_Controller_Base {
 		if ( $customer && (int) $customer->company_id !== (int) $company_id ) {
 			$customer = null;
 		}
+
+		// Shared by the ranking and the single-customer view, so the chosen range carries over when switching between them.
+		list( $range, $date_from, $date_to ) = $this->resolve_date_range( 'kcrm_cust', 'this_year' );
+		$range_args = array(
+			'kcrm_cust_range' => $range,
+			'kcrm_cust_from'  => $date_from,
+			'kcrm_cust_to'    => $date_to,
+		);
 		?>
 		<form method="get" action="<?php echo esc_url( $this->screen_url() ); ?>" class="kcrm-front-form">
 			<input type="hidden" name="view" value="customer">
+			<?php foreach ( $this->nav_nonce_args( array_filter( $range_args ) ) as $key => $value ) : ?>
+				<input type="hidden" name="<?php echo esc_attr( $key ); ?>" value="<?php echo esc_attr( $value ); ?>">
+			<?php endforeach; ?>
 			<p>
 				<label for="kcrm-report-customer"><?php esc_html_e( 'Customer', 'karks-crm' ); ?></label>
 				<select name="customer_id" id="kcrm-report-customer">
@@ -289,10 +296,10 @@ class KCRM_Front_Reports extends KCRM_Controller_Base {
 			if ( $customer_id ) {
 				echo '<p>' . esc_html__( 'Customer not found.', 'karks-crm' ) . '</p>';
 			}
+			$this->render_customer_ranking( $company_id, $range, $date_from, $date_to, $range_args );
 			return;
 		}
 
-		list( $range, $date_from, $date_to ) = $this->resolve_date_range( 'kcrm_cust', 'this_year' );
 		$job_ids  = wp_list_pluck( KCRM_Customer::jobs_for( $customer_id ), 'id' );
 		$ids      = array_merge( array( $customer_id ), $job_ids );
 		$payments = KCRM_Payment::for_customers( $ids, 0, 0, $date_from, $date_to );
@@ -305,16 +312,18 @@ class KCRM_Front_Reports extends KCRM_Controller_Base {
 			)
 		);
 		$balance = KCRM_Customer::balance_for_ids( $ids );
-
+		?>
+		<p><a href="<?php echo esc_url( $this->screen_url( $this->nav_nonce_args( array_merge( array( 'view' => 'customer' ), array_filter( $range_args ) ) ) ) ); ?>">&larr; <?php esc_html_e( 'All Customers', 'karks-crm' ); ?></a></p>
+		<?php
 		$this->render_date_range_filter( 'kcrm_cust', $range, $date_from, $date_to );
 		?>
 		<div class="kcrm-dashboard-cards">
 			<div class="kcrm-card">
-				<span class="kcrm-card-number"><?php echo esc_html( number_format_i18n( $total, 2 ) ); ?></span>
+				<span class="kcrm-card-number"><?php echo esc_html( $this->money( $total ) ); ?></span>
 				<span class="kcrm-card-label"><?php esc_html_e( 'Revenue in Range', 'karks-crm' ); ?></span>
 			</div>
 			<div class="kcrm-card">
-				<span class="kcrm-card-number"><?php echo esc_html( number_format_i18n( $balance, 2 ) ); ?></span>
+				<span class="kcrm-card-number"><?php echo esc_html( $this->money( $balance ) ); ?></span>
 				<span class="kcrm-card-label"><?php esc_html_e( 'Outstanding Balance', 'karks-crm' ); ?></span>
 			</div>
 		</div>
@@ -355,7 +364,7 @@ class KCRM_Front_Reports extends KCRM_Controller_Base {
 								<a href="<?php echo esc_url( KCRM_Front::endpoint_url( 'invoices', array( 'view' => 'edit', 'id' => $invoice->id ) ) ); ?>"><?php echo esc_html( $invoice->invoice_number ); ?></a>
 							<?php endif; ?>
 						</td>
-						<td><?php echo esc_html( number_format_i18n( (float) $payment->amount, 2 ) ); ?></td>
+						<td><?php echo esc_html( $this->money( (float) $payment->amount ) ); ?></td>
 						<td><?php echo esc_html( $payment->method ); ?></td>
 						<td><?php echo esc_html( $payment->note ); ?></td>
 					</tr>
@@ -363,6 +372,152 @@ class KCRM_Front_Reports extends KCRM_Controller_Base {
 			</tbody>
 		</table>
 		<?php
+	}
+
+	/**
+	 * The Customer Report's landing view (no single customer picked yet):
+	 * every top-level customer with revenue in the selected range, highest
+	 * first, with the top 5 also shown as cards.
+	 */
+	private function render_customer_ranking( $company_id, $range, $date_from, $date_to, array $range_args ) {
+		$rows  = $this->customer_ranking_rows( $company_id, $date_from, $date_to );
+		$total = array_sum( wp_list_pluck( $rows, 'revenue' ) );
+
+		$this->render_date_range_filter( 'kcrm_cust', $range, $date_from, $date_to );
+		?>
+		<div class="kcrm-dashboard-cards">
+			<div class="kcrm-card">
+				<span class="kcrm-card-number"><?php echo esc_html( $this->money( $total ) ); ?></span>
+				<span class="kcrm-card-label"><?php esc_html_e( 'Revenue in Range', 'karks-crm' ); ?></span>
+			</div>
+			<div class="kcrm-card">
+				<span class="kcrm-card-number"><?php echo esc_html( number_format_i18n( count( $rows ) ) ); ?></span>
+				<span class="kcrm-card-label"><?php esc_html_e( 'Customers with Revenue', 'karks-crm' ); ?></span>
+			</div>
+		</div>
+
+		<?php if ( $rows ) : ?>
+			<h3><?php esc_html_e( 'Top Customers', 'karks-crm' ); ?></h3>
+			<?php // One line per customer, font size stepping down by rank (see front.css); each bar's width is that customer's revenue relative to #1. ?>
+			<ol class="kcrm-top-customers">
+				<?php foreach ( array_slice( $rows, 0, 5 ) as $i => $row ) : ?>
+					<?php $bar_pct = max( 2, (int) round( $row['revenue'] / $rows[0]['revenue'] * 100 ) ); ?>
+					<li class="kcrm-top-customer">
+						<span class="kcrm-top-customer-line">
+							<span class="kcrm-top-customer-rank"><?php echo esc_html( $i + 1 ); ?></span>
+							<span class="kcrm-top-customer-name"><?php echo esc_html( $row['customer']->company_name ); ?></span>
+							<span class="kcrm-top-customer-revenue"><?php echo esc_html( $this->money( $row['revenue'] ) ); ?></span>
+						</span>
+						<span class="kcrm-top-customer-track" aria-hidden="true"><span class="kcrm-top-customer-bar" style="width: <?php echo esc_attr( $bar_pct ); ?>%;"></span></span>
+					</li>
+				<?php endforeach; ?>
+			</ol>
+		<?php endif; ?>
+
+		<h3><?php esc_html_e( 'All Customers by Revenue', 'karks-crm' ); ?></h3>
+		<div class="kcrm-button-group">
+			<a class="kcrm-button kcrm-button-primary" href="<?php echo esc_url( $this->export_url( 'customer_ranking', $range_args ) ); ?>">
+				<span class="dashicons dashicons-download"></span> <?php esc_html_e( 'Export CSV', 'karks-crm' ); ?>
+			</a>
+		</div>
+
+		<table class="kcrm-front-table">
+			<thead>
+				<tr>
+					<th>#</th>
+					<th><?php esc_html_e( 'Customer', 'karks-crm' ); ?></th>
+					<th><?php esc_html_e( 'Revenue', 'karks-crm' ); ?></th>
+					<th><?php esc_html_e( '% of Total', 'karks-crm' ); ?></th>
+					<th><?php esc_html_e( 'Outstanding', 'karks-crm' ); ?></th>
+				</tr>
+			</thead>
+			<tbody>
+				<?php if ( empty( $rows ) ) : ?>
+					<tr><td colspan="5"><?php esc_html_e( 'No customer revenue found for this range.', 'karks-crm' ); ?></td></tr>
+				<?php endif; ?>
+				<?php foreach ( $rows as $i => $row ) : ?>
+					<tr>
+						<td><?php echo esc_html( $i + 1 ); ?></td>
+						<td><a href="<?php echo esc_url( $this->customer_report_url( $row['customer']->id, $range_args ) ); ?>"><?php echo esc_html( $row['customer']->company_name ); ?></a></td>
+						<td><?php echo esc_html( $this->money( $row['revenue'] ) ); ?></td>
+						<td><?php echo esc_html( number_format_i18n( $row['share'], 1 ) . '%' ); ?></td>
+						<td><?php echo esc_html( $this->money( $row['balance'] ) ); ?></td>
+					</tr>
+				<?php endforeach; ?>
+			</tbody>
+		</table>
+		<?php
+	}
+
+	/** A single customer's report, keeping the current date range (which needs a nav nonce to be honored -- see resolve_date_range()). */
+	private function customer_report_url( $customer_id, array $range_args ) {
+		return $this->screen_url( $this->nav_nonce_args( array_merge( array( 'view' => 'customer', 'customer_id' => (int) $customer_id ), array_filter( $range_args ) ) ) );
+	}
+
+	/**
+	 * Top-level customers ranked by payments received in the date range,
+	 * with each Job's payments rolled up into its parent (same as the
+	 * single-customer report's total). Customers with no revenue in range
+	 * are left out. Shared by render_customer_ranking() and the CSV export
+	 * so the two can't drift.
+	 *
+	 * @return array List of [ 'customer', 'revenue', 'share' (% of total), 'balance' (outstanding, incl. Jobs) ], highest revenue first.
+	 */
+	private function customer_ranking_rows( $company_id, $date_from, $date_to ) {
+		$totals = KCRM_Payment::totals_by_customer_for_company( $company_id, $date_from, $date_to );
+		if ( empty( $totals ) ) {
+			return array();
+		}
+
+		$customers = array();
+		foreach ( KCRM_Customer::for_company( $company_id ) as $customer ) {
+			$customers[ (int) $customer->id ] = $customer;
+		}
+
+		// Payments on a since-deleted customer (or a Job whose parent is gone) have nowhere to roll up to, so they're skipped.
+		$revenue = array();
+		foreach ( $totals as $customer_id => $amount ) {
+			if ( ! isset( $customers[ $customer_id ] ) ) {
+				continue;
+			}
+			$top_id = $customers[ $customer_id ]->parent_customer_id ? (int) $customers[ $customer_id ]->parent_customer_id : $customer_id;
+			if ( ! isset( $customers[ $top_id ] ) ) {
+				continue;
+			}
+			$revenue[ $top_id ] = ( $revenue[ $top_id ] ?? 0.0 ) + $amount;
+		}
+
+		$revenue = array_filter(
+			$revenue,
+			static function ( $amount ) {
+				return $amount > 0.004;
+			}
+		);
+		if ( empty( $revenue ) ) {
+			return array();
+		}
+
+		$grand_total = array_sum( $revenue );
+		$balances    = KCRM_Customer::balances_for_top_level( array_values( array_intersect_key( $customers, $revenue ) ) );
+
+		$rows = array();
+		foreach ( $revenue as $customer_id => $amount ) {
+			$rows[] = array(
+				'customer' => $customers[ $customer_id ],
+				'revenue'  => round( $amount, 2 ),
+				'share'    => $amount / $grand_total * 100,
+				'balance'  => $balances[ $customer_id ] ?? 0.0,
+			);
+		}
+
+		usort(
+			$rows,
+			static function ( $a, $b ) {
+				return ( $b['revenue'] <=> $a['revenue'] ) ?: strcasecmp( $a['customer']->company_name, $b['customer']->company_name );
+			}
+		);
+
+		return $rows;
 	}
 
 	private function render_aging_report( $company_id ) {
@@ -377,7 +532,7 @@ class KCRM_Front_Reports extends KCRM_Controller_Base {
 		<div class="kcrm-dashboard-cards">
 			<?php foreach ( $bucket_labels as $key => $label ) : ?>
 				<div class="kcrm-card">
-					<span class="kcrm-card-number"><?php echo esc_html( number_format_i18n( $totals[ $key ], 2 ) ); ?></span>
+					<span class="kcrm-card-number"><?php echo esc_html( $this->money( $totals[ $key ] ) ); ?></span>
 					<span class="kcrm-card-label"><?php echo esc_html( $label ); ?></span>
 				</div>
 			<?php endforeach; ?>
@@ -411,7 +566,7 @@ class KCRM_Front_Reports extends KCRM_Controller_Base {
 						<td><?php echo esc_html( $row['invoice']->due_date ); ?></td>
 						<td><?php echo esc_html( max( 0, $row['days_overdue'] ) ); ?></td>
 						<td><?php echo esc_html( $bucket_labels[ $row['bucket'] ] ); ?></td>
-						<td><?php echo esc_html( number_format_i18n( $row['balance'], 2 ) ); ?></td>
+						<td><?php echo esc_html( $this->money( $row['balance'] ) ); ?></td>
 					</tr>
 				<?php endforeach; ?>
 			</tbody>
@@ -488,15 +643,22 @@ class KCRM_Front_Reports extends KCRM_Controller_Base {
 		return $rows;
 	}
 
-	/** Builds a nonce-protected admin-post URL to handle_csv_export(). */
+	/**
+	 * Builds a nonce-protected admin-post URL to handle_csv_export(). Also
+	 * carries a nav nonce -- the export re-reads its date range through
+	 * resolve_date_range(), which ignores range args without one and would
+	 * otherwise silently export This Year whatever range was on screen.
+	 */
 	private function export_url( $report, array $args = array() ) {
 		$url = add_query_arg(
-			array_merge(
-				array(
-					'action' => 'kcrm_export_report_csv',
-					'report' => $report,
-				),
-				$args
+			$this->nav_nonce_args(
+				array_merge(
+					array(
+						'action' => 'kcrm_export_report_csv',
+						'report' => $report,
+					),
+					array_filter( $args )
+				)
 			),
 			admin_url( 'admin-post.php' )
 		);
@@ -535,7 +697,7 @@ class KCRM_Front_Reports extends KCRM_Controller_Base {
 		$report  = isset( $_GET['report'] ) ? sanitize_key( wp_unslash( $_GET['report'] ) ) : '';
 		$company = KCRM_Company::find( $this->current_company_id() );
 
-		if ( ! $company || ! in_array( $report, array( 'revenue', 'customer', 'aging' ), true ) ) {
+		if ( ! $company || ! in_array( $report, array( 'revenue', 'customer', 'customer_ranking', 'aging' ), true ) ) {
 			wp_die( esc_html__( 'Invalid report.', 'karks-crm' ) );
 		}
 
@@ -543,6 +705,8 @@ class KCRM_Front_Reports extends KCRM_Controller_Base {
 			$this->export_revenue_csv( $company );
 		} elseif ( 'customer' === $report ) {
 			$this->export_customer_csv( $company );
+		} elseif ( 'customer_ranking' === $report ) {
+			$this->export_customer_ranking_csv( $company );
 		} else {
 			$this->export_aging_csv( $company );
 		}
@@ -618,6 +782,33 @@ class KCRM_Front_Reports extends KCRM_Controller_Base {
 					number_format( (float) $payment->amount, 2, '.', '' ),
 					$payment->method,
 					$payment->note,
+				)
+			);
+		}
+
+		fclose( $out ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- closing the php://output stream handle opened above, not a real file.
+		exit;
+	}
+
+	private function export_customer_ranking_csv( $company ) {
+		list( , $date_from, $date_to ) = $this->resolve_date_range( 'kcrm_cust', 'this_year' );
+		$rows = $this->customer_ranking_rows( $company->id, $date_from, $date_to );
+
+		$this->send_csv_headers( 'customer-revenue-ranking-' . $company->name );
+
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen -- streaming a CSV download to php://output, not a real file; WP_Filesystem has no equivalent.
+		$out = fopen( 'php://output', 'w' );
+		$this->put_csv( $out, array( __( 'Rank', 'karks-crm' ), __( 'Customer', 'karks-crm' ), __( 'Revenue', 'karks-crm' ), __( '% of Total', 'karks-crm' ), __( 'Outstanding', 'karks-crm' ) ) );
+
+		foreach ( $rows as $i => $row ) {
+			$this->put_csv(
+				$out,
+				array(
+					$i + 1,
+					$row['customer']->company_name,
+					number_format( $row['revenue'], 2, '.', '' ),
+					number_format( $row['share'], 1, '.', '' ),
+					number_format( $row['balance'], 2, '.', '' ),
 				)
 			);
 		}

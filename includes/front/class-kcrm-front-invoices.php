@@ -403,7 +403,7 @@ class KCRM_Front_Invoices extends KCRM_Invoices_Controller {
 										/* translators: 1: number of invoices in this customer's group, 2: total balance due across them. */
 										_n( '%1$d invoice, %2$s due', '%1$d invoices, %2$s due', count( $group['invoices'] ), 'karks-crm' ),
 										count( $group['invoices'] ),
-										KCRM_Invoice::format_money( $group_balance )
+										$this->money( $group_balance )
 									)
 								);
 								?>
@@ -509,8 +509,8 @@ class KCRM_Front_Invoices extends KCRM_Invoices_Controller {
 			</td>
 			<td><?php echo esc_html( $invoice->issue_date ); ?></td>
 			<td><?php echo esc_html( $invoice->due_date ); ?></td>
-			<td><?php echo esc_html( KCRM_Invoice::format_money( (float) $invoice->total ) ); ?></td>
-			<td><?php echo esc_html( KCRM_Invoice::format_money( $balance ) ); ?></td>
+			<td><?php echo esc_html( $this->money( (float) $invoice->total ) ); ?></td>
+			<td><?php echo esc_html( $this->money( $balance ) ); ?></td>
 			<td><span class="kcrm-status kcrm-status-<?php echo esc_attr( $invoice->status ); ?>"><?php echo esc_html( $statuses[ $invoice->status ] ?? $invoice->status ); ?></span>
 				<?php $this->render_emailed_indicator( $last_sent ); ?>
 			</td>
@@ -560,7 +560,7 @@ class KCRM_Front_Invoices extends KCRM_Invoices_Controller {
 			);
 		}
 		?>
-		<form method="post" action="<?php echo esc_url( $this->screen_url() ); ?>" id="kcrm-invoice-form" class="kcrm-front-form">
+		<form method="post" action="<?php echo esc_url( $this->screen_url() ); ?>" id="kcrm-invoice-form" class="kcrm-front-form" data-kcrm-currency="<?php echo esc_attr( KCRM_Company::currency_symbol( KCRM_Company::find( $this->current_company_id() ) ) ); ?>">
 			<?php wp_nonce_field( 'kcrm_save_invoice' ); ?>
 			<input type="hidden" name="kcrm_action" value="save_invoice">
 			<input type="hidden" name="id" value="<?php echo esc_attr( $id ); ?>">
@@ -568,13 +568,14 @@ class KCRM_Front_Invoices extends KCRM_Invoices_Controller {
 			<p>
 				<label for="invoice_type"><?php esc_html_e( 'Invoice Type', 'karks-crm' ); ?></label>
 				<select name="invoice_type" id="invoice_type">
+					<?php $default_type = KCRM_Invoice_Type::default_key(); ?>
 					<?php foreach ( KCRM_Invoice::types() as $key => $label ) : ?>
-						<option value="<?php echo esc_attr( $key ); ?>" <?php selected( $invoice ? $invoice->invoice_type : KCRM_Invoice::TYPE_OTHER, $key ); ?>><?php echo esc_html( $label ); ?></option>
+						<option value="<?php echo esc_attr( $key ); ?>" <?php selected( $invoice ? $invoice->invoice_type : $default_type, $key ); ?>><?php echo esc_html( $label ); ?></option>
 					<?php endforeach; ?>
 				</select>
 			</p>
 			<?php
-			$month_year_value = ( $invoice && $invoice->invoice_type_month ) ? $invoice->invoice_type_month : '';
+			$month_year_value = $invoice ? (string) $invoice->invoice_type_month : current_time( 'Y-m' ); // New invoices start on the current month; an existing one keeps whatever it has, even blank.
 			$selected_month   = $month_year_value ? substr( $month_year_value, 5, 2 ) : '';
 			$selected_year    = $month_year_value ? substr( $month_year_value, 0, 4 ) : '';
 			?>
@@ -893,7 +894,7 @@ class KCRM_Front_Invoices extends KCRM_Invoices_Controller {
 		$balance  = KCRM_Invoice::balance_due( $invoice->id );
 		?>
 		<h3><?php esc_html_e( 'Payments', 'karks-crm' ); ?></h3>
-		<p><strong><?php esc_html_e( 'Balance Due:', 'karks-crm' ); ?></strong> <?php echo esc_html( KCRM_Invoice::format_money( $balance ) ); ?></p>
+		<p><strong><?php esc_html_e( 'Balance Due:', 'karks-crm' ); ?></strong> <?php echo esc_html( $this->money( $balance ) ); ?></p>
 
 		<table class="kcrm-front-table">
 			<thead>
@@ -912,7 +913,7 @@ class KCRM_Front_Invoices extends KCRM_Invoices_Controller {
 				<?php foreach ( $payments as $payment ) : ?>
 					<tr>
 						<td><?php echo esc_html( $payment->payment_date ); ?></td>
-						<td><?php echo esc_html( number_format_i18n( (float) $payment->amount, 2 ) ); ?></td>
+						<td><?php echo esc_html( $this->money( (float) $payment->amount ) ); ?></td>
 						<td><?php echo esc_html( $payment->method ); ?></td>
 						<td><?php echo esc_html( $payment->note ); ?></td>
 						<td>

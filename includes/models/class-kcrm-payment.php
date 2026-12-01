@@ -265,6 +265,29 @@ class KCRM_Payment extends KCRM_Model_Base {
 	}
 
 	/**
+	 * Total paid per customer across an entire company, optionally
+	 * date-bounded -- one GROUP BY query, for the Customer Report's
+	 * revenue ranking. Keyed by each payment's own customer_id (Jobs are
+	 * NOT rolled up into their parent here; the caller does that).
+	 *
+	 * @return array<int,float> customer_id => total paid.
+	 */
+	public static function totals_by_customer_for_company( $company_id, $date_from = null, $date_to = null ) {
+		global $wpdb;
+
+		list( $where, $params ) = self::company_where( $company_id, $date_from, $date_to );
+
+		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter -- $where is built from %d/%s placeholder syntax only (see company_where()); $params holds one value per placeholder, passed as $wpdb->prepare()'s documented array-of-args form.
+		$rows = $wpdb->get_results( $wpdb->prepare( 'SELECT customer_id, SUM(amount) AS total FROM %i WHERE ' . $where . ' GROUP BY customer_id', array_merge( array( self::table() ), $params ) ) );
+
+		$totals = array();
+		foreach ( $rows as $row ) {
+			$totals[ (int) $row->customer_id ] = (float) $row->total;
+		}
+		return $totals;
+	}
+
+	/**
 	 * Payments recorded on/after a cutoff (a 'Y-m-d H:i:s' string) for a
 	 * company -- for the company profile's Recent Actions feed. Joins to
 	 * the invoices table to pull invoice_number along for the link/label

@@ -119,12 +119,12 @@ class KCRM_Front_Companies extends KCRM_Companies_Controller {
 					</a>
 					<a class="kcrm-card" href="<?php echo esc_url( KCRM_Context::switch_company_url( $id, KCRM_Front::endpoint_url( 'reports', array( 'view' => 'aging' ) ) ) ); ?>">
 						<span class="dashicons dashicons-warning kcrm-card-icon"></span>
-						<span class="kcrm-card-number"><?php echo esc_html( number_format_i18n( $outstanding, 2 ) ); ?></span>
+						<span class="kcrm-card-number"><?php echo esc_html( KCRM_Company::format_money( $outstanding, $company ) ); ?></span>
 						<span class="kcrm-card-label"><?php esc_html_e( 'Outstanding Balance', 'karks-crm' ); ?> <span class="dashicons dashicons-arrow-right-alt2 kcrm-card-arrow"></span></span>
 					</a>
 					<a class="kcrm-card" href="<?php echo esc_url( KCRM_Context::switch_company_url( $id, KCRM_Front::endpoint_url( 'reports', array( 'view' => 'revenue' ) ) ) ); ?>">
 						<span class="dashicons dashicons-chart-line kcrm-card-icon"></span>
-						<span class="kcrm-card-number"><?php echo esc_html( number_format_i18n( $revenue_this_year, 2 ) ); ?></span>
+						<span class="kcrm-card-number"><?php echo esc_html( KCRM_Company::format_money( $revenue_this_year, $company ) ); ?></span>
 						<span class="kcrm-card-label">
 							<?php
 							/* translators: %d: calendar year. */
@@ -424,7 +424,7 @@ class KCRM_Front_Companies extends KCRM_Companies_Controller {
 				);
 				?>
 				<small>
-					<?php esc_html_e( 'Pre-fills the body when using "Email Invoice." Shown below is the default wording -- edit it to customize. Available merge tags:', 'karks-crm' ); ?>
+					<?php esc_html_e( 'The above text pre-fills the body when using "Email Invoice." Edit it to customize your emails. Available merge tags:', 'karks-crm' ); ?>
 					<?php foreach ( array_keys( KCRM_Merge_Tags::tags() ) as $kcrm_tag ) : ?>
 						<code>{{<?php echo esc_html( $kcrm_tag ); ?>}}</code>
 					<?php endforeach; ?>

@@ -215,7 +215,7 @@ class KCRM_Front_Services extends KCRM_Services_Controller {
 						<td><?php echo esc_html( $types[ $service->type ] ?? $service->type ); ?></td>
 						<td>
 							<?php
-							echo esc_html( number_format_i18n( (float) $service->rate, 2 ) );
+							echo esc_html( $this->money( (float) $service->rate ) );
 							echo KCRM_Service::TYPE_HOURLY === $service->type ? esc_html__( '/hr', 'karks-crm' ) : '';
 							?>
 						</td>
