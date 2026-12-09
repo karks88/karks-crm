@@ -1,9 +1,9 @@
 <?php
 /**
- * Plugin Name: Karks CRM
+ * Plugin Name: Karks CRM – Invoicing, Billing & Customer Management
  * Plugin URI: https://karks-crm.com
  * Description: Manage customers, services, and invoices across multiple companies.
- * Version: 1.0.0
+ * Version: 1.0.1
  * Author: Eric Karkovack
  * Author URI: https://karks.com
  * Text Domain: karks-crm
@@ -17,7 +17,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'KCRM_VERSION', '1.0.0' );
+define( 'KCRM_VERSION', '1.0.1' );
 define( 'KCRM_DB_VERSION', '1.18.0' );
 define( 'KCRM_PLUGIN_FILE', __FILE__ );
 define( 'KCRM_PLUGIN_DIR', plugin_dir_path( __FILE__ ) );

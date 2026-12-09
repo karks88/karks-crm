@@ -1,5 +1,9 @@
 == Changelog ==
 
+= 1.0.1 =
+* Tested with WordPress 7.2.
+* Renamed the plugin to "Karks CRM – Invoicing, Billing & Customer Management" so the WordPress.org listing describes what it does. The plugin slug, the Karks CRM admin menu and add-ons are unchanged.
+
 = 1.0.0 =
 * The front-end Customer Report now opens on a revenue ranking for the selected date range: total revenue, the number of customers with revenue, the top 5 customers (one per line, largest text for #1, with a bar showing each one's revenue relative to #1), and a table of every customer with revenue ranked highest first, showing % of total and outstanding balance. Jobs are rolled into their parent customer, and customers with no revenue in the range are left out. Click a customer in the table for their own report, which keeps the date range; an "All Customers" link goes back. The ranking has its own CSV export.
 * Amounts on the front end now show the company's Currency Symbol (e.g. "$1,234.00", or "USD 1,234.00" for a symbol ending in a letter), with negatives in parentheses. This covers Reports, invoices, customers, payments, services, Tools and the company overview, including the live totals on the invoice editor and Receive Payment form. CSV exports and wp-admin still show plain numbers.

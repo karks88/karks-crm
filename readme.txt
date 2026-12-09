@@ -1,10 +1,10 @@
-=== Karks CRM ===
+=== Karks CRM – Invoicing, Billing & Customer Management ===
 Contributors: karks88
 Tags: crm, invoicing, customers, invoices, billing
 Requires at least: 6.2
-Tested up to: 7.1
+Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.0.0
+Stable tag: 1.0.1
 License: GPLv3 or later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -95,6 +95,10 @@ It’s all about security and ease of maintenance. Building connections to payme
 
 
 == Changelog ==
+
+= 1.0.1 =
+* Tested with WordPress 7.2.
+* Renamed the plugin to "Karks CRM – Invoicing, Billing & Customer Management" so the WordPress.org listing describes what it does. The plugin slug, the Karks CRM admin menu and add-ons are unchanged.
 
 = 1.0.0 =
 * The front-end Customer Report now opens on a revenue ranking for the selected date range: total revenue, the number of customers with revenue, the top 5 customers (one per line, largest text for #1, with a bar showing each one's revenue relative to #1), and a table of every customer with revenue ranked highest first, showing % of total and outstanding balance. Jobs are rolled into their parent customer, and customers with no revenue in the range are left out. Click a customer in the table for their own report, which keeps the date range; an "All Customers" link goes back. The ranking has its own CSV export.
