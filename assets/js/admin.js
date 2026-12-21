@@ -51,12 +51,21 @@
 	function recalcTotals() {
 		var subtotal = 0;
 		var taxableSubtotal = 0;
+		var reimbursable = 0;
+		var reimbursableTaxable = 0;
 		$('#kcrm-line-items-body .kcrm-line-item').each(function () {
 			var $row = $(this);
 			var amount = recalcRow($row);
+			var taxable = $row.find('.kcrm-item-taxable').is(':checked');
 			subtotal += amount;
-			if ($row.find('.kcrm-item-taxable').is(':checked')) {
+			if (taxable) {
 				taxableSubtotal += amount;
+			}
+			if ($row.find('.kcrm-item-reimbursable').is(':checked')) {
+				reimbursable += amount;
+				if (taxable) {
+					reimbursableTaxable += amount;
+				}
 			}
 		});
 
@@ -66,6 +75,11 @@
 
 		$('#kcrm-subtotal').text(formatMoney(subtotal));
 		$('#kcrm-total').html('<strong>' + formatMoney(total) + '</strong>');
+
+		// Same split the Reports use (KCRM_Invoice_Item::reimbursable_ratios_for_invoices()): tax on a taxable expense line counts as expense.
+		reimbursable += reimbursableTaxable * (taxRate / 100);
+		$('#kcrm-reimbursable').text(formatMoney(reimbursable));
+		$('#kcrm-reimbursable-row').toggle(Math.abs(reimbursable) > 0.004);
 	}
 
 	function bindRow($row) {
@@ -79,6 +93,7 @@
 				$row.find('.kcrm-item-type').val(service.type);
 				$row.find('.kcrm-item-rate').val(parseFloat(service.rate).toFixed(2));
 				$row.find('.kcrm-item-taxable').prop('checked', !!service.is_taxable).trigger('change');
+				$row.find('.kcrm-item-reimbursable').prop('checked', !!service.is_reimbursable).trigger('change');
 			}
 			recalcTotals();
 		});
@@ -89,13 +104,19 @@
 			$row.find('.kcrm-item-taxable-value').val(this.checked ? '1' : '0');
 			recalcTotals();
 		});
+		$row.find('.kcrm-item-reimbursable').on('change', function () {
+			$row.find('.kcrm-item-reimbursable-value').val(this.checked ? '1' : '0');
+			recalcTotals();
+		});
 
 		$row.find('.kcrm-remove-line').on('click', function () {
 			if ($('#kcrm-line-items-body .kcrm-line-item').length > 1) {
 				$row.remove();
 				recalcTotals();
 			} else {
-				$row.find('input').val('');
+				$row.find('input').not('[type=checkbox]').val('');
+				$row.find('input[type=checkbox]').prop('checked', false);
+				$row.find('.kcrm-item-taxable-value, .kcrm-item-reimbursable-value').val('0');
 				recalcTotals();
 			}
 		});
@@ -157,6 +178,8 @@
 			$template.find('.kcrm-item-service').val('0');
 			$template.find('.kcrm-item-taxable').prop('checked', false);
 			$template.find('.kcrm-item-taxable-value').val('0');
+			$template.find('.kcrm-item-reimbursable').prop('checked', false);
+			$template.find('.kcrm-item-reimbursable-value').val('0');
 			$template.find('.kcrm-item-amount').text('0.00');
 			$body.append($template);
 			bindRow($template);

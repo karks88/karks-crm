@@ -96,6 +96,7 @@ class KCRM_Front_Companies extends KCRM_Companies_Controller {
 
 		$current_year      = (int) current_time( 'Y' );
 		$revenue_this_year = KCRM_Payment::total_for_company_in_year( $id, $current_year );
+		$reimbursed_year   = KCRM_Payment::reimbursed_total_for_company( $id, $current_year . '-01-01', $current_year . '-12-31' );
 		?>
 		<div class="kcrm-overview-columns">
 			<div class="kcrm-overview-cards-col">
@@ -132,6 +133,14 @@ class KCRM_Front_Companies extends KCRM_Companies_Controller {
 							?>
 							<span class="dashicons dashicons-arrow-right-alt2 kcrm-card-arrow"></span>
 						</span>
+						<?php if ( $reimbursed_year > 0.004 ) : ?>
+							<span class="kcrm-card-note">
+								<?php
+								/* translators: %s: formatted money amount. */
+								echo esc_html( sprintf( __( 'incl. %s reimbursed expenses', 'karks-crm' ), KCRM_Company::format_money( $reimbursed_year, $company ) ) );
+								?>
+							</span>
+						<?php endif; ?>
 					</a>
 				</div>
 

@@ -53,6 +53,7 @@ Plus five computed pairings (see `KCRM_Colors::inline_css()`) that keep text rea
 | `.kcrm-card-icon` | Dashicon inside a card. |
 | `.kcrm-card-number` | The large number/value in a card. |
 | `.kcrm-card-label` | The small caption under a card's number. |
+| `.kcrm-card-note` | Optional secondary line under a revenue card's caption, e.g. "incl. $14.98 reimbursed expenses". Only rendered when there is something to note. |
 | `.kcrm-card-arrow` | The small "→" affordance icon on clickable overview cards, animates on hover. |
 
 ### Tables, forms & pagination

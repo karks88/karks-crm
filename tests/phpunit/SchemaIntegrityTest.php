@@ -29,6 +29,16 @@ class SchemaIntegrityTest extends WP_UnitTestCase {
 		}
 	}
 
+	public function test_reimbursable_flag_exists_on_services_and_invoice_items() {
+		global $wpdb;
+
+		foreach ( array( 'karkscrm_services', 'karkscrm_invoice_items' ) as $table ) {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- test-only schema introspection, not request-time data access.
+			$columns = $wpdb->get_col( $wpdb->prepare( 'DESCRIBE %i', $wpdb->prefix . $table ), 0 );
+			$this->assertContains( 'is_reimbursable', $columns, "$table is missing column 'is_reimbursable'" );
+		}
+	}
+
 	/** New records get the documented default country without the caller having to set it explicitly. */
 	public function test_address_country_defaults_to_us() {
 		$company_id = KCRM_Company::create( array( 'name' => 'Test Co' ) );

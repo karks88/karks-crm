@@ -45,13 +45,14 @@ class KCRM_Admin_Services extends KCRM_Services_Controller {
 					<th><?php esc_html_e( 'Type', 'karks-crm' ); ?></th>
 					<th><?php esc_html_e( 'Rate', 'karks-crm' ); ?></th>
 					<th><?php esc_html_e( 'Taxable', 'karks-crm' ); ?></th>
+					<th><?php esc_html_e( 'Expense', 'karks-crm' ); ?></th>
 					<th><?php esc_html_e( 'Active', 'karks-crm' ); ?></th>
 					<th><?php esc_html_e( 'Actions', 'karks-crm' ); ?></th>
 				</tr>
 			</thead>
 			<tbody>
 				<?php if ( empty( $services ) ) : ?>
-					<tr><td colspan="6"><?php esc_html_e( 'No services yet for this company.', 'karks-crm' ); ?></td></tr>
+					<tr><td colspan="7"><?php esc_html_e( 'No services yet for this company.', 'karks-crm' ); ?></td></tr>
 				<?php endif; ?>
 				<?php foreach ( $services as $service ) : ?>
 					<tr>
@@ -70,6 +71,7 @@ class KCRM_Admin_Services extends KCRM_Services_Controller {
 							?>
 						</td>
 						<td><?php echo $service->is_taxable ? esc_html__( 'Yes', 'karks-crm' ) : esc_html__( 'No', 'karks-crm' ); ?></td>
+						<td><?php echo ! empty( $service->is_reimbursable ) ? esc_html__( 'Yes', 'karks-crm' ) : esc_html__( 'No', 'karks-crm' ); ?></td>
 						<td><?php echo $service->is_active ? esc_html__( 'Yes', 'karks-crm' ) : esc_html__( 'No', 'karks-crm' ); ?></td>
 						<td>
 							<a href="<?php echo esc_url( $this->screen_url( array( 'view' => 'edit', 'id' => $service->id ) ) ); ?>"><?php esc_html_e( 'Edit', 'karks-crm' ); ?></a>
@@ -102,6 +104,7 @@ class KCRM_Admin_Services extends KCRM_Services_Controller {
 		$rate        = $service ? $service->rate : '0.00';
 		$is_active   = $service ? (bool) $service->is_active : true;
 		$is_taxable  = $service ? (bool) $service->is_taxable : false;
+		$is_reimbursable = $service ? ! empty( $service->is_reimbursable ) : false;
 		?>
 		<form method="post" action="<?php echo esc_url( $this->screen_url() ); ?>">
 			<?php wp_nonce_field( 'kcrm_save_service' ); ?>
@@ -143,6 +146,13 @@ class KCRM_Admin_Services extends KCRM_Services_Controller {
 					<td>
 						<label><input type="checkbox" name="is_taxable" value="1" <?php checked( $is_taxable ); ?>> <?php esc_html_e( "Applies the invoice's tax rate to this line item", 'karks-crm' ); ?></label>
 						<p class="description"><?php esc_html_e( "Off by default. When on, invoices using this service apply the company's tax rate to this line item's amount.", 'karks-crm' ); ?></p>
+					</td>
+				</tr>
+				<tr>
+					<th><?php esc_html_e( 'Reimbursable Expense', 'karks-crm' ); ?></th>
+					<td>
+						<label><input type="checkbox" name="is_reimbursable" value="1" <?php checked( $is_reimbursable ); ?>> <?php esc_html_e( 'A pass-through cost billed back to the client (e.g. software, stock photos or domains bought on their behalf)', 'karks-crm' ); ?></label>
+						<p class="description"><?php esc_html_e( 'Line items using this service start out marked as expenses. Payments for them are still counted in gross revenue, but Reports show them separately as Reimbursed Expenses.', 'karks-crm' ); ?></p>
 					</td>
 				</tr>
 			</table>

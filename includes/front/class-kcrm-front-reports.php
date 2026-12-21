@@ -85,6 +85,7 @@ class KCRM_Front_Reports extends KCRM_Controller_Base {
 	private function render_overview( $company_id ) {
 		$current_year      = (int) current_time( 'Y' );
 		$revenue_this_year = KCRM_Payment::total_for_company_in_year( $company_id, $current_year );
+		$reimbursed_year   = KCRM_Payment::reimbursed_total_for_company( $company_id, $current_year . '-01-01', $current_year . '-12-31' );
 
 		$open_invoices = KCRM_Invoice::for_company_with_statuses( $company_id, array( KCRM_Invoice::STATUS_OPEN, KCRM_Invoice::STATUS_PARTIAL ) );
 		$outstanding   = array_sum( KCRM_Invoice::balances_for( $open_invoices ) );
@@ -104,6 +105,7 @@ class KCRM_Front_Reports extends KCRM_Controller_Base {
 					?>
 					<span class="dashicons dashicons-arrow-right-alt2 kcrm-card-arrow"></span>
 				</span>
+				<?php $this->render_reimbursed_note( $reimbursed_year ); ?>
 			</a>
 			<a class="kcrm-card" href="<?php echo esc_url( $this->screen_url( array( 'view' => 'aging' ) ) ); ?>">
 				<h3><?php esc_html_e( 'Aging', 'karks-crm' ); ?></h3>
@@ -168,8 +170,9 @@ class KCRM_Front_Reports extends KCRM_Controller_Base {
 
 	private function render_revenue_report( $company_id ) {
 		list( $range, $date_from, $date_to ) = $this->resolve_date_range( 'kcrm_rev', 'this_year' );
-		$payments = KCRM_Payment::for_company( $company_id, $date_from, $date_to );
-		$total    = array_sum(
+		$payments   = KCRM_Payment::for_company( $company_id, $date_from, $date_to );
+		$reimbursed = KCRM_Payment::reimbursed_amounts( $payments );
+		$total      = array_sum(
 			array_map(
 				static function ( $payment ) {
 					return (float) $payment->amount;
@@ -177,17 +180,26 @@ class KCRM_Front_Reports extends KCRM_Controller_Base {
 				$payments
 			)
 		);
+		$reimbursed_total = array_sum( $reimbursed );
 
 		$this->render_date_range_filter( 'kcrm_rev', $range, $date_from, $date_to );
 		?>
 		<div class="kcrm-dashboard-cards">
 			<div class="kcrm-card">
 				<span class="kcrm-card-number"><?php echo esc_html( $this->money( $total ) ); ?></span>
-				<span class="kcrm-card-label"><?php esc_html_e( 'Revenue in Range', 'karks-crm' ); ?></span>
+				<span class="kcrm-card-label"><?php esc_html_e( 'Gross Revenue in Range', 'karks-crm' ); ?></span>
+			</div>
+			<div class="kcrm-card">
+				<span class="kcrm-card-number"><?php echo esc_html( $this->money( $reimbursed_total ) ); ?></span>
+				<span class="kcrm-card-label"><?php esc_html_e( 'Reimbursed Expenses', 'karks-crm' ); ?></span>
+			</div>
+			<div class="kcrm-card">
+				<span class="kcrm-card-number"><?php echo esc_html( $this->money( $total - $reimbursed_total ) ); ?></span>
+				<span class="kcrm-card-label"><?php esc_html_e( 'Net Service Revenue', 'karks-crm' ); ?></span>
 			</div>
 		</div>
 
-		<h3><?php esc_html_e( 'Last 12 Months', 'karks-crm' ); ?></h3>
+		<h3><?php esc_html_e( 'Last 12 Months (Net Service Revenue)', 'karks-crm' ); ?></h3>
 		<?php $this->render_monthly_bar_chart( KCRM_Payment::monthly_totals_for_company( $company_id, 12 ) ); ?>
 
 		<div class="kcrm-button-group">
@@ -203,12 +215,13 @@ class KCRM_Front_Reports extends KCRM_Controller_Base {
 					<th><?php esc_html_e( 'Customer', 'karks-crm' ); ?></th>
 					<th><?php esc_html_e( 'Invoice #', 'karks-crm' ); ?></th>
 					<th><?php esc_html_e( 'Amount', 'karks-crm' ); ?></th>
+					<th><?php esc_html_e( 'Reimbursed', 'karks-crm' ); ?></th>
 					<th><?php esc_html_e( 'Method', 'karks-crm' ); ?></th>
 				</tr>
 			</thead>
 			<tbody>
 				<?php if ( empty( $payments ) ) : ?>
-					<tr><td colspan="5"><?php esc_html_e( 'No payments found for this range.', 'karks-crm' ); ?></td></tr>
+					<tr><td colspan="6"><?php esc_html_e( 'No payments found for this range.', 'karks-crm' ); ?></td></tr>
 				<?php endif; ?>
 				<?php $payment_customers = KCRM_Customer::find_many( wp_list_pluck( $payments, 'customer_id' ) ); ?>
 				<?php $payment_invoices  = KCRM_Invoice::find_many( wp_list_pluck( $payments, 'invoice_id' ) ); ?>
@@ -226,6 +239,7 @@ class KCRM_Front_Reports extends KCRM_Controller_Base {
 							<?php endif; ?>
 						</td>
 						<td><?php echo esc_html( $this->money( (float) $payment->amount ) ); ?></td>
+						<td><?php echo isset( $reimbursed[ (int) $payment->id ] ) ? esc_html( $this->money( $reimbursed[ (int) $payment->id ] ) ) : ''; ?></td>
 						<td><?php echo esc_html( $payment->method ); ?></td>
 					</tr>
 				<?php endforeach; ?>
@@ -234,22 +248,41 @@ class KCRM_Front_Reports extends KCRM_Controller_Base {
 		<?php
 	}
 
+	/** "incl. $X reimbursed expenses" under a gross revenue card's number -- only when there are any, so companies that never bill expenses see no change. */
+	private function render_reimbursed_note( $reimbursed ) {
+		if ( $reimbursed <= 0.004 ) {
+			return;
+		}
+		/* translators: %s: formatted money amount. */
+		echo '<span class="kcrm-card-note">' . esc_html( sprintf( __( 'incl. %s reimbursed expenses', 'karks-crm' ), $this->money( $reimbursed ) ) ) . '</span>';
+	}
+
 	/**
-	 * @param array $months List of [ 'label' => 'Jan 2026', 'total' => 1234.56 ], oldest first (see KCRM_Payment::monthly_totals_for_company()).
+	 * Bars show net service revenue (gross minus reimbursed expenses), with gross in the tooltip.
+	 *
+	 * @param array $months List of [ 'label' => 'Jan 2026', 'total' => 1234.56, 'reimbursed' => 14.98 ], oldest first (see KCRM_Payment::monthly_totals_for_company()).
 	 */
 	private function render_monthly_bar_chart( array $months ) {
 		$max = 0.0;
-		foreach ( $months as $month ) {
-			$max = max( $max, $month['total'] );
+		foreach ( $months as $i => $month ) {
+			$months[ $i ]['net'] = $month['total'] - ( $month['reimbursed'] ?? 0.0 );
+			$max                 = max( $max, $months[ $i ]['net'] );
 		}
 		?>
 		<div class="kcrm-bar-chart">
 			<?php foreach ( $months as $month ) : ?>
-				<?php $pct = $max > 0 ? round( ( $month['total'] / $max ) * 100 ) : 0; ?>
+				<?php
+				$pct   = $max > 0 ? max( 0, round( ( $month['net'] / $max ) * 100 ) ) : 0;
+				$title = $month['label'] . ': ' . $this->money( $month['net'] );
+				if ( ( $month['reimbursed'] ?? 0.0 ) > 0.004 ) {
+					/* translators: 1: gross revenue, 2: reimbursed expenses (both formatted money). */
+					$title .= ' ' . sprintf( __( '(gross %1$s, incl. %2$s reimbursed expenses)', 'karks-crm' ), $this->money( $month['total'] ), $this->money( $month['reimbursed'] ) );
+				}
+				?>
 				<div class="kcrm-bar-chart-col">
-					<div class="kcrm-bar-chart-bar" style="height: <?php echo esc_attr( $pct ); ?>%;" title="<?php echo esc_attr( $month['label'] . ': ' . $this->money( $month['total'] ) ); ?>"></div>
+					<div class="kcrm-bar-chart-bar" style="height: <?php echo esc_attr( $pct ); ?>%;" title="<?php echo esc_attr( $title ); ?>"></div>
 					<span class="kcrm-bar-chart-label"><?php echo esc_html( $month['label'] ); ?></span>
-					<span class="kcrm-bar-chart-value"><?php echo esc_html( $this->money( $month['total'], 0 ) ); ?></span>
+					<span class="kcrm-bar-chart-value"><?php echo esc_html( $this->money( $month['net'], 0 ) ); ?></span>
 				</div>
 			<?php endforeach; ?>
 		</div>
@@ -311,7 +344,8 @@ class KCRM_Front_Reports extends KCRM_Controller_Base {
 				$payments
 			)
 		);
-		$balance = KCRM_Customer::balance_for_ids( $ids );
+		$reimbursed = KCRM_Payment::reimbursed_amounts( $payments );
+		$balance    = KCRM_Customer::balance_for_ids( $ids );
 		?>
 		<p><a href="<?php echo esc_url( $this->screen_url( $this->nav_nonce_args( array_merge( array( 'view' => 'customer' ), array_filter( $range_args ) ) ) ) ); ?>">&larr; <?php esc_html_e( 'All Customers', 'karks-crm' ); ?></a></p>
 		<?php
@@ -321,6 +355,7 @@ class KCRM_Front_Reports extends KCRM_Controller_Base {
 			<div class="kcrm-card">
 				<span class="kcrm-card-number"><?php echo esc_html( $this->money( $total ) ); ?></span>
 				<span class="kcrm-card-label"><?php esc_html_e( 'Revenue in Range', 'karks-crm' ); ?></span>
+				<?php $this->render_reimbursed_note( array_sum( $reimbursed ) ); ?>
 			</div>
 			<div class="kcrm-card">
 				<span class="kcrm-card-number"><?php echo esc_html( $this->money( $balance ) ); ?></span>
@@ -346,13 +381,14 @@ class KCRM_Front_Reports extends KCRM_Controller_Base {
 					<th><?php esc_html_e( 'Date', 'karks-crm' ); ?></th>
 					<th><?php esc_html_e( 'Invoice #', 'karks-crm' ); ?></th>
 					<th><?php esc_html_e( 'Amount', 'karks-crm' ); ?></th>
+					<th><?php esc_html_e( 'Reimbursed', 'karks-crm' ); ?></th>
 					<th><?php esc_html_e( 'Method', 'karks-crm' ); ?></th>
 					<th><?php esc_html_e( 'Note', 'karks-crm' ); ?></th>
 				</tr>
 			</thead>
 			<tbody>
 				<?php if ( empty( $payments ) ) : ?>
-					<tr><td colspan="5"><?php esc_html_e( 'No payments found for this range.', 'karks-crm' ); ?></td></tr>
+					<tr><td colspan="6"><?php esc_html_e( 'No payments found for this range.', 'karks-crm' ); ?></td></tr>
 				<?php endif; ?>
 				<?php $report_invoices = KCRM_Invoice::find_many( wp_list_pluck( $payments, 'invoice_id' ) ); ?>
 				<?php foreach ( $payments as $payment ) : ?>
@@ -365,6 +401,7 @@ class KCRM_Front_Reports extends KCRM_Controller_Base {
 							<?php endif; ?>
 						</td>
 						<td><?php echo esc_html( $this->money( (float) $payment->amount ) ); ?></td>
+						<td><?php echo isset( $reimbursed[ (int) $payment->id ] ) ? esc_html( $this->money( $reimbursed[ (int) $payment->id ] ) ) : ''; ?></td>
 						<td><?php echo esc_html( $payment->method ); ?></td>
 						<td><?php echo esc_html( $payment->note ); ?></td>
 					</tr>
@@ -427,19 +464,21 @@ class KCRM_Front_Reports extends KCRM_Controller_Base {
 					<th>#</th>
 					<th><?php esc_html_e( 'Customer', 'karks-crm' ); ?></th>
 					<th><?php esc_html_e( 'Revenue', 'karks-crm' ); ?></th>
+					<th><?php esc_html_e( 'Net Service Revenue', 'karks-crm' ); ?></th>
 					<th><?php esc_html_e( '% of Total', 'karks-crm' ); ?></th>
 					<th><?php esc_html_e( 'Outstanding', 'karks-crm' ); ?></th>
 				</tr>
 			</thead>
 			<tbody>
 				<?php if ( empty( $rows ) ) : ?>
-					<tr><td colspan="5"><?php esc_html_e( 'No customer revenue found for this range.', 'karks-crm' ); ?></td></tr>
+					<tr><td colspan="6"><?php esc_html_e( 'No customer revenue found for this range.', 'karks-crm' ); ?></td></tr>
 				<?php endif; ?>
 				<?php foreach ( $rows as $i => $row ) : ?>
 					<tr>
 						<td><?php echo esc_html( $i + 1 ); ?></td>
 						<td><a href="<?php echo esc_url( $this->customer_report_url( $row['customer']->id, $range_args ) ); ?>"><?php echo esc_html( $row['customer']->company_name ); ?></a></td>
 						<td><?php echo esc_html( $this->money( $row['revenue'] ) ); ?></td>
+						<td><?php echo esc_html( $this->money( $row['net'] ) ); ?></td>
 						<td><?php echo esc_html( number_format_i18n( $row['share'], 1 ) . '%' ); ?></td>
 						<td><?php echo esc_html( $this->money( $row['balance'] ) ); ?></td>
 					</tr>
@@ -461,13 +500,14 @@ class KCRM_Front_Reports extends KCRM_Controller_Base {
 	 * are left out. Shared by render_customer_ranking() and the CSV export
 	 * so the two can't drift.
 	 *
-	 * @return array List of [ 'customer', 'revenue', 'share' (% of total), 'balance' (outstanding, incl. Jobs) ], highest revenue first.
+	 * @return array List of [ 'customer', 'revenue' (gross), 'net' (minus reimbursed expenses), 'share' (% of total), 'balance' (outstanding, incl. Jobs) ], highest revenue first.
 	 */
 	private function customer_ranking_rows( $company_id, $date_from, $date_to ) {
 		$totals = KCRM_Payment::totals_by_customer_for_company( $company_id, $date_from, $date_to );
 		if ( empty( $totals ) ) {
 			return array();
 		}
+		$reimbursed_by_customer = KCRM_Payment::reimbursed_by_customer_for_company( $company_id, $date_from, $date_to );
 
 		$customers = array();
 		foreach ( KCRM_Customer::for_company( $company_id ) as $customer ) {
@@ -475,7 +515,8 @@ class KCRM_Front_Reports extends KCRM_Controller_Base {
 		}
 
 		// Payments on a since-deleted customer (or a Job whose parent is gone) have nowhere to roll up to, so they're skipped.
-		$revenue = array();
+		$revenue    = array();
+		$reimbursed = array();
 		foreach ( $totals as $customer_id => $amount ) {
 			if ( ! isset( $customers[ $customer_id ] ) ) {
 				continue;
@@ -484,7 +525,8 @@ class KCRM_Front_Reports extends KCRM_Controller_Base {
 			if ( ! isset( $customers[ $top_id ] ) ) {
 				continue;
 			}
-			$revenue[ $top_id ] = ( $revenue[ $top_id ] ?? 0.0 ) + $amount;
+			$revenue[ $top_id ]    = ( $revenue[ $top_id ] ?? 0.0 ) + $amount;
+			$reimbursed[ $top_id ] = ( $reimbursed[ $top_id ] ?? 0.0 ) + ( $reimbursed_by_customer[ $customer_id ] ?? 0.0 );
 		}
 
 		$revenue = array_filter(
@@ -505,6 +547,7 @@ class KCRM_Front_Reports extends KCRM_Controller_Base {
 			$rows[] = array(
 				'customer' => $customers[ $customer_id ],
 				'revenue'  => round( $amount, 2 ),
+				'net'      => round( $amount - ( $reimbursed[ $customer_id ] ?? 0.0 ), 2 ),
 				'share'    => $amount / $grand_total * 100,
 				'balance'  => $balances[ $customer_id ] ?? 0.0,
 			);
@@ -726,10 +769,11 @@ class KCRM_Front_Reports extends KCRM_Controller_Base {
 
 		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen -- streaming a CSV download to php://output, not a real file; WP_Filesystem has no equivalent.
 		$out = fopen( 'php://output', 'w' );
-		$this->put_csv( $out, array( __( 'Date', 'karks-crm' ), __( 'Customer', 'karks-crm' ), __( 'Invoice #', 'karks-crm' ), __( 'Amount', 'karks-crm' ), __( 'Method', 'karks-crm' ) ) );
+		$this->put_csv( $out, array( __( 'Date', 'karks-crm' ), __( 'Customer', 'karks-crm' ), __( 'Invoice #', 'karks-crm' ), __( 'Amount', 'karks-crm' ), __( 'Reimbursed Expenses', 'karks-crm' ), __( 'Net Service Revenue', 'karks-crm' ), __( 'Method', 'karks-crm' ) ) );
 
-		$csv_customers = KCRM_Customer::find_many( wp_list_pluck( $payments, 'customer_id' ) );
-		$csv_invoices  = KCRM_Invoice::find_many( wp_list_pluck( $payments, 'invoice_id' ) );
+		$csv_customers  = KCRM_Customer::find_many( wp_list_pluck( $payments, 'customer_id' ) );
+		$csv_invoices   = KCRM_Invoice::find_many( wp_list_pluck( $payments, 'invoice_id' ) );
+		$csv_reimbursed = KCRM_Payment::reimbursed_amounts( $payments );
 
 		foreach ( $payments as $payment ) {
 			$customer = $csv_customers[ (int) $payment->customer_id ] ?? null;
@@ -741,6 +785,8 @@ class KCRM_Front_Reports extends KCRM_Controller_Base {
 					$customer ? KCRM_Customer::display_name( $customer ) : '',
 					$invoice ? $invoice->invoice_number : '',
 					number_format( (float) $payment->amount, 2, '.', '' ),
+					number_format( $csv_reimbursed[ (int) $payment->id ] ?? 0.0, 2, '.', '' ),
+					number_format( (float) $payment->amount - ( $csv_reimbursed[ (int) $payment->id ] ?? 0.0 ), 2, '.', '' ),
 					$payment->method,
 				)
 			);
@@ -768,9 +814,10 @@ class KCRM_Front_Reports extends KCRM_Controller_Base {
 
 		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen -- streaming a CSV download to php://output, not a real file; WP_Filesystem has no equivalent.
 		$out = fopen( 'php://output', 'w' );
-		$this->put_csv( $out, array( __( 'Date', 'karks-crm' ), __( 'Invoice #', 'karks-crm' ), __( 'Amount', 'karks-crm' ), __( 'Method', 'karks-crm' ), __( 'Note', 'karks-crm' ) ) );
+		$this->put_csv( $out, array( __( 'Date', 'karks-crm' ), __( 'Invoice #', 'karks-crm' ), __( 'Amount', 'karks-crm' ), __( 'Reimbursed Expenses', 'karks-crm' ), __( 'Net Service Revenue', 'karks-crm' ), __( 'Method', 'karks-crm' ), __( 'Note', 'karks-crm' ) ) );
 
-		$csv_invoices = KCRM_Invoice::find_many( wp_list_pluck( $payments, 'invoice_id' ) );
+		$csv_invoices   = KCRM_Invoice::find_many( wp_list_pluck( $payments, 'invoice_id' ) );
+		$csv_reimbursed = KCRM_Payment::reimbursed_amounts( $payments );
 
 		foreach ( $payments as $payment ) {
 			$invoice = $csv_invoices[ (int) $payment->invoice_id ] ?? null;
@@ -780,6 +827,8 @@ class KCRM_Front_Reports extends KCRM_Controller_Base {
 					$payment->payment_date,
 					$invoice ? $invoice->invoice_number : '',
 					number_format( (float) $payment->amount, 2, '.', '' ),
+					number_format( $csv_reimbursed[ (int) $payment->id ] ?? 0.0, 2, '.', '' ),
+					number_format( (float) $payment->amount - ( $csv_reimbursed[ (int) $payment->id ] ?? 0.0 ), 2, '.', '' ),
 					$payment->method,
 					$payment->note,
 				)
@@ -798,7 +847,7 @@ class KCRM_Front_Reports extends KCRM_Controller_Base {
 
 		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen -- streaming a CSV download to php://output, not a real file; WP_Filesystem has no equivalent.
 		$out = fopen( 'php://output', 'w' );
-		$this->put_csv( $out, array( __( 'Rank', 'karks-crm' ), __( 'Customer', 'karks-crm' ), __( 'Revenue', 'karks-crm' ), __( '% of Total', 'karks-crm' ), __( 'Outstanding', 'karks-crm' ) ) );
+		$this->put_csv( $out, array( __( 'Rank', 'karks-crm' ), __( 'Customer', 'karks-crm' ), __( 'Revenue', 'karks-crm' ), __( 'Net Service Revenue', 'karks-crm' ), __( '% of Total', 'karks-crm' ), __( 'Outstanding', 'karks-crm' ) ) );
 
 		foreach ( $rows as $i => $row ) {
 			$this->put_csv(
@@ -807,6 +856,7 @@ class KCRM_Front_Reports extends KCRM_Controller_Base {
 					$i + 1,
 					$row['customer']->company_name,
 					number_format( $row['revenue'], 2, '.', '' ),
+					number_format( $row['net'], 2, '.', '' ),
 					number_format( $row['share'], 1, '.', '' ),
 					number_format( $row['balance'], 2, '.', '' ),
 				)

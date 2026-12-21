@@ -288,6 +288,56 @@ class KCRM_Payment extends KCRM_Model_Base {
 	}
 
 	/**
+	 * How much of each payment covered reimbursable expenses rather than
+	 * service revenue. A payment is split in the same proportion as its
+	 * invoice (see KCRM_Invoice_Item::reimbursable_ratios_for_invoices()),
+	 * so a partial payment on a mixed invoice is pro-rated. One query for
+	 * the whole list.
+	 *
+	 * @param object[] $payments Payment rows (need id, invoice_id, amount).
+	 * @return array<int,float> payment_id => reimbursed amount. Payments with none are simply absent (treat as 0.0).
+	 */
+	public static function reimbursed_amounts( array $payments ) {
+		$ratios = KCRM_Invoice_Item::reimbursable_ratios_for_invoices( wp_list_pluck( $payments, 'invoice_id' ) );
+		if ( empty( $ratios ) ) {
+			return array();
+		}
+
+		$amounts = array();
+		foreach ( $payments as $payment ) {
+			$ratio = $ratios[ (int) $payment->invoice_id ] ?? 0.0;
+			if ( $ratio > 0 ) {
+				$amounts[ (int) $payment->id ] = round( (float) $payment->amount * $ratio, 2 );
+			}
+		}
+		return $amounts;
+	}
+
+	/** Total reimbursed-expense portion of a company's payments, optionally date-bounded -- the counterpart to total_for_company(). */
+	public static function reimbursed_total_for_company( $company_id, $date_from = null, $date_to = null ) {
+		return array_sum( self::reimbursed_amounts( self::for_company( $company_id, $date_from, $date_to ) ) );
+	}
+
+	/**
+	 * Reimbursed-expense portion per customer -- the counterpart to
+	 * totals_by_customer_for_company(), keyed the same way (Jobs not rolled up).
+	 *
+	 * @return array<int,float> customer_id => reimbursed total. Customers with none are absent.
+	 */
+	public static function reimbursed_by_customer_for_company( $company_id, $date_from = null, $date_to = null ) {
+		$payments = self::for_company( $company_id, $date_from, $date_to );
+		$amounts  = self::reimbursed_amounts( $payments );
+
+		$totals = array();
+		foreach ( $payments as $payment ) {
+			if ( isset( $amounts[ (int) $payment->id ] ) ) {
+				$totals[ (int) $payment->customer_id ] = ( $totals[ (int) $payment->customer_id ] ?? 0.0 ) + $amounts[ (int) $payment->id ];
+			}
+		}
+		return $totals;
+	}
+
+	/**
 	 * Payments recorded on/after a cutoff (a 'Y-m-d H:i:s' string) for a
 	 * company -- for the company profile's Recent Actions feed. Joins to
 	 * the invoices table to pull invoice_number along for the link/label
@@ -304,9 +354,10 @@ class KCRM_Payment extends KCRM_Model_Base {
 	 * Monthly payment totals for a company across the trailing $months
 	 * months (including the current month), oldest first -- for the
 	 * Reports revenue bar chart. Months with no payments are included
-	 * with a total of 0.
+	 * with a total of 0. 'total' is gross; 'reimbursed' is the part of it
+	 * that covered reimbursable expenses (see reimbursed_amounts()).
 	 *
-	 * @return array List of [ 'label' => 'Jan 2026', 'total' => 1234.56 ].
+	 * @return array List of [ 'label' => 'Jan 2026', 'total' => 1234.56, 'reimbursed' => 14.98 ].
 	 */
 	public static function monthly_totals_for_company( $company_id, $months = 12 ) {
 		global $wpdb;
@@ -328,13 +379,24 @@ class KCRM_Payment extends KCRM_Model_Base {
 			$totals[ $row->ym ] = (float) $row->total;
 		}
 
+		$reimbursed = array();
+		$payments   = self::for_company( $company_id, $start );
+		$amounts    = self::reimbursed_amounts( $payments );
+		foreach ( $payments as $payment ) {
+			if ( isset( $amounts[ (int) $payment->id ] ) ) {
+				$ym                = substr( $payment->payment_date, 0, 7 );
+				$reimbursed[ $ym ] = ( $reimbursed[ $ym ] ?? 0.0 ) + $amounts[ (int) $payment->id ];
+			}
+		}
+
 		$result = array();
 		for ( $i = $months - 1; $i >= 0; $i-- ) {
 			$timestamp = strtotime( "-{$i} months" );
 			$ym        = gmdate( 'Y-m', $timestamp );
 			$result[]  = array(
-				'label' => date_i18n( 'M Y', $timestamp ),
-				'total' => isset( $totals[ $ym ] ) ? $totals[ $ym ] : 0.0,
+				'label'      => date_i18n( 'M Y', $timestamp ),
+				'total'      => isset( $totals[ $ym ] ) ? $totals[ $ym ] : 0.0,
+				'reimbursed' => $reimbursed[ $ym ] ?? 0.0,
 			);
 		}
 

@@ -63,6 +63,7 @@ abstract class KCRM_Services_Controller extends KCRM_Controller_Base {
 			'rate'        => $this->field_or_existing( 'rate', function ( $v ) { return (float) $v; }, $existing, 0 ),
 			'is_active'   => isset( $_POST['is_active'] ) ? 1 : 0,
 			'is_taxable'  => isset( $_POST['is_taxable'] ) ? 1 : 0,
+			'is_reimbursable' => isset( $_POST['is_reimbursable'] ) ? 1 : 0,
 		);
 
 		if ( '' === $data['name'] ) {
@@ -109,7 +110,7 @@ abstract class KCRM_Services_Controller extends KCRM_Controller_Base {
 
 		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen -- streaming a CSV download to php://output, not a real file; WP_Filesystem has no equivalent.
 		$out = fopen( 'php://output', 'w' );
-		$this->put_csv( $out, array( __( 'Name', 'karks-crm' ), __( 'Description', 'karks-crm' ), __( 'Type', 'karks-crm' ), __( 'Rate', 'karks-crm' ), __( 'Taxable', 'karks-crm' ), __( 'Active', 'karks-crm' ) ) );
+		$this->put_csv( $out, array( __( 'Name', 'karks-crm' ), __( 'Description', 'karks-crm' ), __( 'Type', 'karks-crm' ), __( 'Rate', 'karks-crm' ), __( 'Taxable', 'karks-crm' ), __( 'Reimbursable Expense', 'karks-crm' ), __( 'Active', 'karks-crm' ) ) );
 
 		foreach ( $services as $service ) {
 			$this->put_csv(
@@ -120,6 +121,7 @@ abstract class KCRM_Services_Controller extends KCRM_Controller_Base {
 					$types[ $service->type ] ?? $service->type,
 					number_format( (float) $service->rate, 2, '.', '' ),
 					$service->is_taxable ? __( 'Yes', 'karks-crm' ) : __( 'No', 'karks-crm' ),
+					! empty( $service->is_reimbursable ) ? __( 'Yes', 'karks-crm' ) : __( 'No', 'karks-crm' ),
 					$service->is_active ? __( 'Yes', 'karks-crm' ) : __( 'No', 'karks-crm' ),
 				)
 			);

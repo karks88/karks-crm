@@ -4,7 +4,7 @@ Tags: crm, invoicing, customers, invoices, billing
 Requires at least: 6.2
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.0.1
+Stable tag: 1.1.0
 License: GPLv3 or later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -95,6 +95,13 @@ It’s all about security and ease of maintenance. Building connections to payme
 
 
 == Changelog ==
+
+= 1.1.0 =
+* Added reimbursable expenses, for pass-through costs you buy on a client's behalf and bill back to them (software, stock photos, domains and similar). Services have a new "Reimbursable Expense" checkbox, and invoice line items have a matching "Expense" checkbox that defaults from the selected service. The invoice, its totals and the PDF are unchanged.
+* The front-end Revenue report now shows Gross Revenue, Reimbursed Expenses and Net Service Revenue. Each payment is split in the same proportion as its invoice, so partial payments on mixed invoices are pro-rated. The 12-month chart shows net service revenue, with gross in the tooltip. The payments table and CSV export have Reimbursed and Net columns.
+* The Customer Report ranking and its CSV have a Net Service Revenue column, and a single customer's report shows the reimbursed portion of each payment. Revenue cards on the Reports overview and company overview still show gross revenue, with an "incl. $X reimbursed expenses" note when there are any.
+* The flag is included in Services CSV export, invoice CSV import (taken from the matched service) and Company Export/Import.
+* Fixed removing the only line item on an invoice leaving its checkboxes ticked while saving them as unticked.
 
 = 1.0.1 =
 * Tested with WordPress 7.2.

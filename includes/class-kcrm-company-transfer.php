@@ -102,6 +102,7 @@ class KCRM_Company_Transfer {
 				'rate'        => (float) $service->rate,
 				'is_active'   => (int) $service->is_active,
 				'is_taxable'  => (int) $service->is_taxable,
+				'is_reimbursable' => (int) $service->is_reimbursable,
 			);
 		}
 
@@ -127,6 +128,7 @@ class KCRM_Company_Transfer {
 							'rate'        => (float) $item->rate,
 							'amount'      => (float) $item->amount,
 							'is_taxable'  => (int) $item->is_taxable,
+							'is_reimbursable' => (int) $item->is_reimbursable,
 							'sort_order'  => (int) $item->sort_order,
 						);
 					},
@@ -232,6 +234,7 @@ class KCRM_Company_Transfer {
 					'rate'        => (float) ( $service['rate'] ?? 0 ),
 					'is_active'   => empty( $service['is_active'] ) ? 0 : 1,
 					'is_taxable'  => empty( $service['is_taxable'] ) ? 0 : 1,
+					'is_reimbursable' => empty( $service['is_reimbursable'] ) ? 0 : 1,
 				)
 			);
 		}
@@ -286,6 +289,7 @@ class KCRM_Company_Transfer {
 						// sums these into the invoice total below.
 						'amount'      => round( $quantity * $rate, 2 ),
 						'is_taxable'  => empty( $item['is_taxable'] ) ? 0 : 1,
+						'is_reimbursable' => empty( $item['is_reimbursable'] ) ? 0 : 1,
 						'sort_order'  => isset( $item['sort_order'] ) ? (int) $item['sort_order'] : $sort,
 					)
 				);

@@ -45,6 +45,7 @@ A **company switcher** dropdown appears on every screen once more than one compa
 - **Description** — optional. Selecting this service on an invoice line pre-fills the line's Description from here (still editable per line); if left blank, the line falls back to the service's Name instead.
 - **Rate**.
 - **Taxable** — off by default. When on, this service's amount is included in the taxable base an invoice's tax rate is applied to; when off, its amount is never taxed regardless of the invoice's tax rate. Selecting a service on an invoice line pre-fills this checkbox from the service (still editable per line — see [Invoices](#invoices-line-items--payments)).
+- **Reimbursable Expense** — off by default. Turn it on for pass-through costs you buy on a client's behalf and bill back to them, such as software licenses, stock photos or domain renewals. Selecting the service on an invoice line pre-fills the line's **Expense** checkbox from here (still editable per line). Reports then show these payments as Reimbursed Expenses, separate from service revenue. See [Reimbursable Expenses](#reimbursable-expenses).
 - **Active** — inactive services stop appearing in the "Service" dropdown on new invoice lines (existing invoice lines that already reference an inactive service are unaffected).
 
 ## Invoices, Line Items & Payments
@@ -55,7 +56,7 @@ A **company switcher** dropdown appears on every screen once more than one compa
 - **Status** — Draft, Open, Partially Paid, Paid, or Void. Open/Partially Paid/Paid are derived automatically from recorded payments (see below) and can't be set by hand; only Draft and Void are manual (e.g. mark an invoice Void instead of deleting it to keep it in the record with a struck-through display).
 - **Issue Date** / **Due Date**.
 - **Tax Rate** — defaults from the company's Default Tax Rate, editable per invoice.
-- **Line Items** — each references a Service (or "Custom" for a one-off line with its own description/type/rate), plus Quantity, Rate, and a per-line **Taxable** checkbox (defaults from the selected service; blank/Custom lines default to non-taxable).
+- **Line Items** — each references a Service (or "Custom" for a one-off line with its own description/type/rate), plus Quantity, Rate, a per-line **Taxable** checkbox (defaults from the selected service; blank/Custom lines default to non-taxable), and a per-line **Expense** checkbox for reimbursable expenses (also defaults from the selected service; see [Reimbursable Expenses](#reimbursable-expenses)).
 - **Notes**.
 
 The Invoices list (wp-admin and front end) can be sorted by Invoice #, Issue Date, Due Date, or Balance Due (click the column header), and filtered down to specific statuses via the checkboxes above the table -- leave all boxes checked (the default) to see everything. Every customer name shown on the list (and on an invoice's own edit screen) links directly to that customer's profile. Each row's Actions column offers Edit, PDF, and a **Record Payment** link that jumps straight to that invoice's Record a Payment section; deleting an invoice is done from its own edit screen, not the list.
@@ -63,6 +64,14 @@ The Invoices list (wp-admin and front end) can be sorted by Invoice #, Issue Dat
 **Customers with Multiple Jobs** get their own section at the top of the list: a customer with two or more Jobs shows its own invoices together with every Job's invoices in one collapsible block (sorted by issue date, newest first), instead of those invoices being scattered through the regular sorted list below by whatever column you're sorting on. wp-admin also has a **Customer** filter dropdown to narrow the whole list down to one customer (+ its Jobs).
 
 **Totals** are always computed, never hand-entered: Subtotal = sum of every line's amount; Tax Amount = the invoice's tax rate applied only to the sum of lines marked Taxable; Total = Subtotal + Tax Amount. A negative line (e.g. a discount — just give it a negative Rate) displays in parentheses, e.g. "(50.00)", rather than a plain minus sign, everywhere the amount is shown -- the edit screen, the Invoices list, the customer profile, and PDFs.
+
+### Reimbursable Expenses
+
+Use the **Expense** checkbox on a line item when the line bills the client for something you bought on their behalf (software, stock photos, domains and similar pass-through costs). It doesn't change the invoice, its totals or the PDF: the client sees an ordinary line item. When any lines are marked, the invoice edit screen shows an internal "Includes reimbursable expenses" amount under the Total.
+
+What changes is how the payments are reported. Each payment on the invoice is split in the same proportion as the invoice: if $100 of a $400 invoice is expenses, a $200 partial payment counts as $50 reimbursed and $150 service revenue. Tax on a line that is both Taxable and Expense counts as part of the expense. Gross revenue never changes, so it still matches your deposits and your accounting software. See [Reports](#reports) for where the split appears.
+
+To mark expenses that are already in the system, turn on **Reimbursable Expense** on the relevant services, then open each past invoice that has those lines, tick **Expense** on the line and save. Existing line items aren't updated automatically when you change a service.
 
 **Recording a Payment** (date, amount, method, note) against an invoice is what advances its status: no payments → Open; partial → Partially Paid; paid in full → Paid. This happens automatically every time a payment is added or removed. A "Record a Payment" link under Due Date on the edit screen, and the Record Payment link in the list's Actions column, both jump straight to this section.
 
@@ -98,11 +107,11 @@ Available on **Customers**, **Services**, and **Invoices** (which offers two: In
 
 Front-end only (`/crm/reports/`) — a per-company **Reports** tab with three views, each with a **CSV export** button:
 
-- **Revenue** — a date-range filter (This Year/Last Year/All/Custom), a total for the selected range, a trailing-12-month bar chart (always the last 12 calendar months, independent of the filter above, each bar showing its month's total underneath it), and an itemized payments table (date, customer, invoice #, amount, method).
-- **Customer Report** — opens on a revenue ranking for the selected date range: total revenue, how many customers had any, the **Top Customers** (top 5, one per line with the largest text for #1 and a bar showing each one's revenue relative to #1), then **All Customers by Revenue**, a table ranked highest first with each customer's % of total and current outstanding balance. Each customer's Jobs are rolled into the parent's total, and customers with no revenue in the range are left out. Has its own Export CSV. Click any customer (or pick one from the dropdown) for that customer's own report: the same date-range filter, revenue total, current outstanding balance, and itemized payments table for that customer alone. Also has its own **Export Open Balance PDF/CSV** buttons (see [Customers & Jobs](#customers--jobs)).
+- **Revenue** — a date-range filter (This Year/Last Year/All/Custom); cards for Gross Revenue, [Reimbursed Expenses](#reimbursable-expenses) and Net Service Revenue (gross minus reimbursed) in the selected range; a trailing-12-month bar chart of net service revenue (always the last 12 calendar months, independent of the filter above, each bar showing its month's net total underneath it, with gross in the hover tooltip); and an itemized payments table (date, customer, invoice #, amount, reimbursed portion, method). The CSV export includes Reimbursed Expenses and Net Service Revenue columns.
+- **Customer Report** — opens on a revenue ranking for the selected date range: total revenue, how many customers had any, the **Top Customers** (top 5, one per line with the largest text for #1 and a bar showing each one's revenue relative to #1), then **All Customers by Revenue**, a table ranked highest first (by gross revenue) with each customer's net service revenue, % of total and current outstanding balance. Each customer's Jobs are rolled into the parent's total, and customers with no revenue in the range are left out. Has its own Export CSV. Click any customer (or pick one from the dropdown) for that customer's own report: the same date-range filter, revenue total (with an "incl. $X reimbursed expenses" note when there are any), current outstanding balance, and itemized payments table with a Reimbursed column for that customer alone. Also has its own **Export Open Balance PDF/CSV** buttons (see [Customers & Jobs](#customers--jobs)).
 - **Aging** (accounts receivable) — every open/partially-paid invoice bucketed by how many days past its due date it is: Current, 1-30, 31-60, 61-90, 90+. A snapshot, not date-range filtered.
 
-The Reports overview page also links directly from the Company Overview hub's "Outstanding Balance" and "Revenue" stat cards.
+The Reports overview page also links directly from the Company Overview hub's "Outstanding Balance" and "Revenue" stat cards. Both Revenue cards show gross revenue, with an "incl. $X reimbursed expenses" note underneath when the year has any.
 
 ## Activity Log
 

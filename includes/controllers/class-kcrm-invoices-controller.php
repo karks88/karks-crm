@@ -150,6 +150,8 @@ abstract class KCRM_Invoices_Controller extends KCRM_Controller_Base {
 		$service_ids = isset( $_POST['item_service_id'] ) ? (array) wp_unslash( $_POST['item_service_id'] ) : array();
 		// phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- nonce already verified in save(); each value is compared to '1' per-row below. A hidden input paired with each row's checkbox guarantees one array entry per row regardless of checked state.
 		$is_taxable_flags = isset( $_POST['item_is_taxable'] ) ? (array) wp_unslash( $_POST['item_is_taxable'] ) : array();
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- nonce already verified in save(); each value is compared to '1' per-row below. Same hidden-input-per-row pairing as item_is_taxable.
+		$is_reimbursable_flags = isset( $_POST['item_is_reimbursable'] ) ? (array) wp_unslash( $_POST['item_is_reimbursable'] ) : array();
 
 		$sort = 0;
 		foreach ( $descriptions as $index => $description ) {
@@ -168,6 +170,7 @@ abstract class KCRM_Invoices_Controller extends KCRM_Controller_Base {
 
 			$service_id = isset( $service_ids[ $index ] ) ? absint( $service_ids[ $index ] ) : 0;
 			$is_taxable = isset( $is_taxable_flags[ $index ] ) && '1' === (string) $is_taxable_flags[ $index ] ? 1 : 0;
+			$is_reimbursable = isset( $is_reimbursable_flags[ $index ] ) && '1' === (string) $is_reimbursable_flags[ $index ] ? 1 : 0;
 
 			KCRM_Invoice_Item::insert(
 				array(
@@ -179,6 +182,7 @@ abstract class KCRM_Invoices_Controller extends KCRM_Controller_Base {
 					'rate'        => $rate,
 					'amount'      => round( $quantity * $rate, 2 ),
 					'is_taxable'  => $is_taxable,
+					'is_reimbursable' => $is_reimbursable,
 					'sort_order'  => $sort++,
 				)
 			);
@@ -507,6 +511,7 @@ abstract class KCRM_Invoices_Controller extends KCRM_Controller_Base {
 			$services_by_name[ strtolower( trim( $service->name ) ) ] = array(
 				'id'         => (int) $service->id,
 				'is_taxable' => (int) $service->is_taxable,
+				'is_reimbursable' => (int) $service->is_reimbursable,
 			);
 		}
 
@@ -614,11 +619,13 @@ abstract class KCRM_Invoices_Controller extends KCRM_Controller_Base {
 
 				$service_id      = null;
 				$item_is_taxable = 0;
+				$item_is_reimbursable = 0;
 				if ( '' !== $service_name ) {
 					$service_key = strtolower( $service_name );
 					if ( isset( $services_by_name[ $service_key ] ) ) {
 						$service_id      = $services_by_name[ $service_key ]['id'];
 						$item_is_taxable = $services_by_name[ $service_key ]['is_taxable'];
+						$item_is_reimbursable = $services_by_name[ $service_key ]['is_reimbursable'];
 					} else {
 						$service_id = KCRM_Service::create(
 							array(
@@ -631,6 +638,7 @@ abstract class KCRM_Invoices_Controller extends KCRM_Controller_Base {
 						$services_by_name[ $service_key ] = array(
 							'id'         => $service_id,
 							'is_taxable' => 0,
+							'is_reimbursable' => 0,
 						);
 						$services_created++;
 					}
@@ -644,6 +652,7 @@ abstract class KCRM_Invoices_Controller extends KCRM_Controller_Base {
 					'rate'        => $rate,
 					'amount'      => $amount,
 					'is_taxable'  => $item_is_taxable,
+					'is_reimbursable' => $item_is_reimbursable,
 				);
 			}
 
@@ -688,6 +697,7 @@ abstract class KCRM_Invoices_Controller extends KCRM_Controller_Base {
 						'rate'        => $item['rate'],
 						'amount'      => $item['amount'],
 						'is_taxable'  => $item['is_taxable'],
+						'is_reimbursable' => $item['is_reimbursable'],
 						'sort_order'  => $sort++,
 					)
 				);

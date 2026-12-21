@@ -21,6 +21,7 @@ class KCRM_Service extends KCRM_Model_Base {
 			'rate'        => '%f',
 			'is_active'   => '%d',
 			'is_taxable'  => '%d',
+			'is_reimbursable' => '%d',
 			'created_at'  => '%s',
 			'updated_at'  => '%s',
 		);
