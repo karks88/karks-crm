@@ -104,9 +104,13 @@ class KCRM_Company extends KCRM_Model_Base {
 		return $amount < 0 ? "($formatted)" : $formatted;
 	}
 
-	/** @return string A sensible starting point for the Email Invoice template, shown until a company writes their own. */
+	/**
+	 * @return string A sensible starting point for the Email Invoice template, shown until a company writes their own.
+	 * Plain text with blank lines between paragraphs, matching what the Quicktags template editor produces --
+	 * send_invoice_email() runs wpautop() on the body, which turns these into <p> markup in the sent email.
+	 */
 	public static function default_email_template() {
-		return "<p>Hi {{first_name}},</p>\n<p>Please find attached your invoice for {{service}}, totaling {{invoice_amount}}.</p>\n<p>Thank you for your business!</p>";
+		return "Hi {{first_name}},\n\nPlease find attached your invoice for {{service}}, totaling {{invoice_amount}}.\n\nThank you for your business!";
 	}
 
 	/** @return string This company's Email Invoice template (raw HTML with merge tags), falling back to default_email_template() if unset. */

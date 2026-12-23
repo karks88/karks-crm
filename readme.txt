@@ -4,7 +4,7 @@ Tags: crm, invoicing, customers, invoices, billing
 Requires at least: 6.2
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.1.0
+Stable tag: 1.2.0
 License: GPLv3 or later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -95,6 +95,14 @@ It’s all about security and ease of maintenance. Building connections to payme
 
 
 == Changelog ==
+
+= 1.2.0 =
+* The Email Invoice form has a new Attachments section. The invoice PDF is still always attached. You can now also attach your own files (PDF, images, Word, Excel, CSV or text) with "Add files". Uploaded files are attached to that one email and then deleted, and are not added to the Media Library. All attachments together can total up to 15 MB.
+* Add-ons can offer extra documents as checkboxes in the Attachments section through the new `kcrm_invoice_email_attachments` filter. Karks CRM Packages 1.3.0 uses it to offer package usage reports.
+* If an upload is rejected or a ticked attachment can't be built, the email is not sent and an error explains why.
+* "Last emailed to..." on the invoice now lists the attachments that were sent. Emails sent before this version don't show a list.
+* Sending an invoice email now checks the user's Karks CRM permission, like every other action.
+* The built-in Email Invoice template, used by a company that hasn't saved its own, is now plain text instead of showing `<p>` tags in the Email Invoice form and the company's template field. The sent email looks the same.
 
 = 1.1.0 =
 * Added reimbursable expenses, for pass-through costs you buy on a client's behalf and bill back to them (software, stock photos, domains and similar). Services have a new "Reimbursable Expense" checkbox, and invoice line items have a matching "Expense" checkbox that defaults from the selected service. The invoice, its totals and the PDF are unchanged.

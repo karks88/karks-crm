@@ -780,6 +780,16 @@ class KCRM_Front_Invoices extends KCRM_Invoices_Controller {
 					esc_html( date_i18n( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), strtotime( $last->sent_at ) ) )
 				);
 			}
+
+			// Sends from before attachments were recorded have no list.
+			if ( ! empty( $last->attachments ) ) {
+				echo '<br>';
+				printf(
+					/* translators: %s: comma-separated attachment filenames. */
+					esc_html__( 'Attachments: %s', 'karks-crm' ),
+					esc_html( $last->attachments )
+				);
+			}
 			?>
 		</p>
 		<?php
@@ -810,10 +820,15 @@ class KCRM_Front_Invoices extends KCRM_Invoices_Controller {
 				}
 			}
 		}
+
+		$attachment_options = $this->email_attachment_options( $invoice, $customer );
+		$max_bytes          = min( self::email_attachments_max_bytes(), wp_max_upload_size() );
+		// ".pdf,.jpg,.jpeg,..." for the file input's accept attribute, from the same allowlist the server validates against.
+		$accept = '.' . implode( ',.', explode( '|', implode( '|', array_keys( self::email_upload_mimes() ) ) ) );
 		?>
 		<div class="kcrm-modal-overlay" id="kcrm-email-modal" style="display:none;">
 			<div class="kcrm-modal">
-				<form method="post" action="<?php echo esc_url( $this->screen_url() ); ?>" class="kcrm-front-form">
+				<form method="post" action="<?php echo esc_url( $this->screen_url() ); ?>" enctype="multipart/form-data" class="kcrm-front-form" id="kcrm-email-form" data-kcrm-max-bytes="<?php echo esc_attr( $max_bytes ); ?>" data-kcrm-too-large="<?php /* translators: %s: maximum combined attachment size, e.g. "15 MB". */ echo esc_attr( sprintf( __( 'The selected files are too large. Attachments can total up to %s.', 'karks-crm' ), size_format( $max_bytes ) ) ); ?>">
 					<?php wp_nonce_field( 'kcrm_send_invoice_email_' . $invoice->id ); ?>
 					<input type="hidden" name="kcrm_action" value="send_invoice_email">
 					<input type="hidden" name="invoice_id" value="<?php echo esc_attr( $invoice->id ); ?>">
@@ -846,8 +861,36 @@ class KCRM_Front_Invoices extends KCRM_Invoices_Controller {
 					<p>
 						<label for="email_body"><?php esc_html_e( 'Message (HTML)', 'karks-crm' ); ?></label>
 						<textarea rows="8" name="email_body" id="email_body" required><?php echo esc_textarea( $default_body ); ?></textarea>
-						<br><small><?php esc_html_e( 'The PDF invoice is attached automatically.', 'karks-crm' ); ?></small>
 					</p>
+					<fieldset class="kcrm-email-attachments">
+						<legend><?php esc_html_e( 'Attachments', 'karks-crm' ); ?></legend>
+						<p>
+							<span class="dashicons dashicons-media-document" aria-hidden="true"></span>
+							<?php echo esc_html( $this->invoice_pdf_filename( $invoice ) ); ?>
+							<small><?php esc_html_e( '(always attached)', 'karks-crm' ); ?></small>
+						</p>
+						<?php foreach ( $attachment_options as $slug => $option ) : ?>
+							<p>
+								<label>
+									<input type="checkbox" name="email_attachments[]" value="<?php echo esc_attr( $slug ); ?>" <?php checked( $option['checked'] ); ?>>
+									<?php echo esc_html( $option['label'] ); ?>
+								</label>
+							</p>
+						<?php endforeach; ?>
+						<p>
+							<label for="email_files"><?php esc_html_e( 'Add files', 'karks-crm' ); ?></label>
+							<input type="file" name="email_files[]" id="email_files" multiple accept="<?php echo esc_attr( $accept ); ?>">
+							<br><small>
+								<?php
+								printf(
+									/* translators: %s: maximum combined attachment size, e.g. "15 MB". */
+									esc_html__( 'PDF, image, Word, Excel, CSV or text files. Up to %s in total, including the invoice. Uploaded files are not saved.', 'karks-crm' ),
+									esc_html( size_format( $max_bytes ) )
+								);
+								?>
+							</small>
+						</p>
+					</fieldset>
 					<div class="kcrm-button-group">
 						<button type="submit" class="kcrm-button kcrm-button-primary"><?php esc_html_e( 'Send Email', 'karks-crm' ); ?></button>
 						<button type="button" class="kcrm-button" id="kcrm-close-email-modal"><?php esc_html_e( 'Cancel', 'karks-crm' ); ?></button>

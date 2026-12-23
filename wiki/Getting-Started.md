@@ -50,7 +50,7 @@ Go to **Karks CRM → Invoices → Add New**. Pick the customer, add a line per 
 
 Once saved:
 - **Download PDF Invoice** generates a PDF using the company's logo/accent color/footer.
-- **Email Invoice** opens a composer pre-filled from the company's email template, with that same PDF attached.
+- **Email Invoice** opens a composer pre-filled from the company's email template, with that same PDF attached. You can also attach your own files, or documents offered by add-ons.
 - **Record a Payment** appears below the invoice — recording payments is what moves the invoice's status between Open → Partially Paid → Paid automatically (see [Invoices, Line Items & Payments](User-Guide#invoices-line-items--payments)).
 
 ## Where to go next

@@ -450,6 +450,14 @@ abstract class KCRM_Controller_Base {
 			'no_company' => array( 'error', __( 'Please create a company first.', 'karks-crm' ) ),
 			'email_sent' => array( 'success', __( 'Invoice emailed successfully.', 'karks-crm' ) ),
 			'email_error' => array( 'error', __( 'Could not send the email. Please check the recipient address and try again.', 'karks-crm' ) ),
+			'email_attachment_error' => array(
+				'error',
+				sprintf(
+					/* translators: %s: maximum combined attachment size, e.g. "15 MB". */
+					__( 'The email was not sent. An attachment could not be added: it may be an unsupported file type, failed to upload, or put the attachments over the %s limit.', 'karks-crm' ),
+					size_format( KCRM_Invoices_Controller::email_attachments_max_bytes() )
+				),
+			),
 			'overpay'    => array( 'error', __( 'One or more amounts exceeded that invoice\'s balance due. No payment was recorded.', 'karks-crm' ) ),
 			'activity_cleared' => array( 'success', __( 'Activity log cleared.', 'karks-crm' ) ),
 		);

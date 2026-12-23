@@ -454,6 +454,7 @@ class KCRM_Activator {
 			sent_to_email VARCHAR(255) NOT NULL,
 			sent_cc VARCHAR(500) NULL,
 			sent_bcc VARCHAR(255) NULL,
+			attachments TEXT NULL,
 			sent_by BIGINT UNSIGNED NULL,
 			sent_at DATETIME NOT NULL,
 			PRIMARY KEY  (id),

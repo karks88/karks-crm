@@ -231,14 +231,18 @@ abstract class KCRM_Invoices_Controller extends KCRM_Controller_Base {
 	/**
 	 * Emails the invoice as an HTML message with the same PDF that
 	 * "Download PDF Invoice" generates attached (built fresh via
-	 * KCRM_PDF::invoice_pdf_bytes(), never touching disk -- attached
-	 * straight from memory via a one-shot phpmailer_init hook). Delivery
-	 * itself goes through wp_mail(), so it's handled by whatever SMTP
-	 * plugin is configured, same as every other WordPress email.
+	 * KCRM_PDF::invoice_pdf_bytes()), plus any add-on attachments the
+	 * sender ticked (kcrm_invoice_email_attachments) and any files they
+	 * uploaded. Delivery itself goes through wp_mail(), so it's handled by
+	 * whatever SMTP plugin is configured, same as every other WordPress email.
 	 */
 	private function send_invoice_email() {
 		$invoice_id = isset( $_POST['invoice_id'] ) ? absint( $_POST['invoice_id'] ) : 0;
 		check_admin_referer( 'kcrm_send_invoice_email_' . $invoice_id );
+
+		if ( ! current_user_can( KCRM_CAPABILITY ) ) {
+			wp_die( esc_html__( 'You do not have permission to do this.', 'karks-crm' ) );
+		}
 
 		$invoice = $invoice_id ? KCRM_Invoice::find( $invoice_id ) : null;
 
@@ -280,25 +284,65 @@ abstract class KCRM_Invoices_Controller extends KCRM_Controller_Base {
 		$bcc_email  = KCRM_Company::invoice_bcc_email( $company );
 		$bcc        = ( $bcc_email && $bcc_email !== $to_email && ! in_array( $bcc_email, $cc, true ) ) ? $bcc_email : '';
 
-		$pdf_bytes = KCRM_PDF::invoice_pdf_bytes( $invoice );
-		$filename  = sanitize_file_name( KCRM_Invoice::display_title( $invoice ) ) . '.pdf';
+		/*
+		 * Every attachment is gathered -- and every upload validated -- before
+		 * anything is written to disk or sent. A rejected upload, or a ticked
+		 * add-on attachment that fails to build, stops the whole send rather
+		 * than emailing the customer without a file the sender meant to include.
+		 */
+		$customer = KCRM_Customer::find( $invoice->customer_id );
+		$extras   = $this->generated_email_attachments( $invoice, $customer );
+		$uploads  = $this->uploaded_email_attachments();
+		if ( null === $extras || null === $uploads ) {
+			$this->redirect( array( 'view' => 'edit', 'id' => $invoice_id, 'kcrm_notice' => 'email_attachment_error' ) );
+		}
+
+		$pdf_bytes   = KCRM_PDF::invoice_pdf_bytes( $invoice );
+		$attachments = array_merge(
+			array(
+				array(
+					'filename' => $this->invoice_pdf_filename( $invoice ),
+					'bytes'    => $pdf_bytes,
+					'size'     => strlen( $pdf_bytes ),
+				),
+			),
+			$extras,
+			$uploads
+		);
+
+		if ( array_sum( wp_list_pluck( $attachments, 'size' ) ) > self::email_attachments_max_bytes() ) {
+			$this->redirect( array( 'view' => 'edit', 'id' => $invoice_id, 'kcrm_notice' => 'email_attachment_error' ) );
+		}
 
 		/*
-		 * Attached via wp_mail()'s native $attachments param (a real file path)
-		 * rather than a phpmailer_init hook adding a string attachment -- some
+		 * Attached via wp_mail()'s native $attachments param (real file paths)
+		 * rather than a phpmailer_init hook adding string attachments -- some
 		 * wp_mail() replacements (e.g. the Mailgun plugin active on this site)
 		 * send through their own HTTP API entirely, bypassing PHPMailer, so an
 		 * attachment added via $phpmailer->addStringAttachment() was silently
-		 * dropped for every recipient. The temp file lives in its own
-		 * throwaway directory (not just get_temp_dir() directly) so its
-		 * basename -- which Mailgun and PHPMailer both use as the display
-		 * filename -- can be the exact invoice filename without risking a
+		 * dropped for every recipient. The temp files live in their own
+		 * throwaway directory (not just get_temp_dir() directly) so their
+		 * basenames -- which Mailgun and PHPMailer both use as the display
+		 * filename -- can be the exact attachment filenames without risking a
 		 * collision with another concurrent send.
 		 */
 		$tmp_dir = trailingslashit( get_temp_dir() ) . uniqid( 'kcrm-invoice-', true ) . '/';
 		wp_mkdir_p( $tmp_dir );
-		$attachment_path = $tmp_dir . $filename;
-		file_put_contents( $attachment_path, $pdf_bytes ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- a throwaway temp file for this one email send, not a WP filesystem-API-managed file.
+
+		$attachment_paths = array();
+		foreach ( $attachments as $attachment ) {
+			$path = $tmp_dir . self::unique_attachment_filename( $attachment['filename'], $attachment_paths );
+
+			$written = isset( $attachment['bytes'] )
+				? false !== file_put_contents( $path, $attachment['bytes'] ) // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- a throwaway temp file for this one email send, not a WP filesystem-API-managed file.
+				: move_uploaded_file( $attachment['tmp_name'], $path );
+
+			if ( ! $written ) {
+				self::delete_email_tmp_dir( $tmp_dir, array_merge( $attachment_paths, array( $path ) ) );
+				$this->redirect( array( 'view' => 'edit', 'id' => $invoice_id, 'kcrm_notice' => 'email_attachment_error' ) );
+			}
+			$attachment_paths[] = $path;
+		}
 
 		$to      = $to_name ? "$to_name <$to_email>" : $to_email;
 		$headers = array( 'Content-Type: text/html; charset=UTF-8' );
@@ -309,10 +353,9 @@ abstract class KCRM_Invoices_Controller extends KCRM_Controller_Base {
 			$headers[] = "Bcc: $bcc";
 		}
 
-		$sent = wp_mail( $to, $subject, $body, $headers, array( $attachment_path ) );
+		$sent = wp_mail( $to, $subject, $body, $headers, $attachment_paths );
 
-		wp_delete_file( $attachment_path );
-		rmdir( $tmp_dir ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_rmdir -- cleaning up the same throwaway per-send temp directory created above with wp_mkdir_p(), not a WP filesystem-API-managed location.
+		self::delete_email_tmp_dir( $tmp_dir, $attachment_paths );
 
 		if ( $sent ) {
 			KCRM_Invoice_Email::create(
@@ -322,6 +365,7 @@ abstract class KCRM_Invoices_Controller extends KCRM_Controller_Base {
 					'sent_to_email' => $to_email,
 					'sent_cc'       => implode( ', ', $cc ),
 					'sent_bcc'      => $bcc,
+					'attachments'   => implode( ', ', array_map( 'basename', $attachment_paths ) ),
 					'sent_by'       => get_current_user_id(),
 				)
 			);
@@ -336,6 +380,179 @@ abstract class KCRM_Invoices_Controller extends KCRM_Controller_Base {
 				'kcrm_notice' => $sent ? 'email_sent' : 'email_error',
 			)
 		);
+	}
+
+	/**
+	 * Combined size limit for every attachment on one invoice email (the
+	 * invoice PDF included). 15 MB leaves headroom under common provider
+	 * caps (Mailgun's 25 MB, Gmail's 25 MB) once base64 encoding adds ~33%.
+	 */
+	public static function email_attachments_max_bytes() {
+		return (int) apply_filters( 'kcrm_invoice_email_attachments_max_bytes', 15 * MB_IN_BYTES );
+	}
+
+	/** The invoice PDF's filename, shared by the email send and the email modal's attachment list. */
+	protected function invoice_pdf_filename( $invoice ) {
+		return sanitize_file_name( KCRM_Invoice::display_title( $invoice ) ) . '.pdf';
+	}
+
+	/**
+	 * Add-on-provided attachments offered in the email modal (see
+	 * kcrm_invoice_email_attachments in wiki/Hooks-and-Filters.md), with
+	 * malformed entries dropped.
+	 *
+	 * @return array slug => array( 'label' => string, 'checked' => bool, 'generate' => callable ).
+	 */
+	protected function email_attachment_options( $invoice, $customer ) {
+		$options = apply_filters( 'kcrm_invoice_email_attachments', array(), $invoice, $customer );
+
+		$valid = array();
+		foreach ( is_array( $options ) ? $options : array() as $slug => $option ) {
+			$slug = sanitize_key( $slug );
+			if ( '' === $slug || ! is_array( $option ) || empty( $option['label'] ) || ! is_string( $option['label'] ) || empty( $option['generate'] ) || ! is_callable( $option['generate'] ) ) {
+				continue;
+			}
+			$valid[ $slug ] = array(
+				'label'    => $option['label'],
+				'checked'  => ! empty( $option['checked'] ),
+				'generate' => $option['generate'],
+			);
+		}
+		return $valid;
+	}
+
+	/**
+	 * Builds the add-on attachments ticked in the email modal. The filter is
+	 * re-run here rather than trusting anything posted beyond the slugs, and
+	 * only slugs it offers for *this* invoice are generated -- so a forged
+	 * slug can't pull in an attachment the modal never offered.
+	 *
+	 * @return array|null List of array( 'filename', 'bytes', 'size' ), or null if a ticked attachment failed to build.
+	 */
+	private function generated_email_attachments( $invoice, $customer ) {
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- send_invoice_email() already verified the nonce before calling this.
+		$requested = isset( $_POST['email_attachments'] ) && is_array( $_POST['email_attachments'] ) ? array_map( 'sanitize_key', wp_unslash( $_POST['email_attachments'] ) ) : array();
+		if ( empty( $requested ) ) {
+			return array();
+		}
+
+		$attachments = array();
+		foreach ( $this->email_attachment_options( $invoice, $customer ) as $slug => $option ) {
+			if ( ! in_array( $slug, $requested, true ) ) {
+				continue;
+			}
+
+			$file = call_user_func( $option['generate'], $invoice );
+			if ( ! is_array( $file ) || empty( $file['filename'] ) || ! is_string( $file['filename'] ) || ! isset( $file['bytes'] ) || ! is_string( $file['bytes'] ) || '' === $file['bytes'] ) {
+				return null;
+			}
+
+			$attachments[] = array(
+				'filename' => $file['filename'],
+				'bytes'    => $file['bytes'],
+				'size'     => strlen( $file['bytes'] ),
+			);
+		}
+		return $attachments;
+	}
+
+	/**
+	 * File types the email modal accepts as uploads, in the same
+	 * extension-regex => MIME format as WordPress's own get_allowed_mime_types().
+	 */
+	public static function email_upload_mimes() {
+		return apply_filters(
+			'kcrm_invoice_email_upload_mimes',
+			array(
+				'pdf'          => 'application/pdf',
+				'jpg|jpeg|jpe' => 'image/jpeg',
+				'png'          => 'image/png',
+				'gif'          => 'image/gif',
+				'webp'         => 'image/webp',
+				'doc'          => 'application/msword',
+				'docx'         => 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+				'xls'          => 'application/vnd.ms-excel',
+				'xlsx'         => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+				'csv'          => 'text/csv',
+				'txt'          => 'text/plain',
+			)
+		);
+	}
+
+	/**
+	 * Validates the files uploaded in the email modal. They are only ever
+	 * moved into the per-send temp directory and deleted after sending --
+	 * never added to the Media Library, so they never get a public URL.
+	 *
+	 * @return array|null List of array( 'filename', 'tmp_name', 'size' ), or null if any upload is rejected.
+	 */
+	private function uploaded_email_attachments() {
+		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized, WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.NonceVerification.Missing -- $_FILES is never magic-quotes-slashed by WordPress, so wp_unslash() would strip backslashes out of a Windows tmp_name path; send_invoice_email() already verified the nonce, and each file's tmp_name, error, size and type are validated below before use.
+		$files = isset( $_FILES['email_files'] ) && is_array( $_FILES['email_files']['name'] ?? null ) ? $_FILES['email_files'] : null;
+		if ( ! $files ) {
+			return array();
+		}
+
+		$mimes   = self::email_upload_mimes();
+		$uploads = array();
+		foreach ( array_keys( $files['name'] ) as $i ) {
+			$error = isset( $files['error'][ $i ] ) ? (int) $files['error'][ $i ] : UPLOAD_ERR_NO_FILE;
+			if ( UPLOAD_ERR_NO_FILE === $error ) {
+				continue; // An empty file input still submits one blank entry.
+			}
+
+			$tmp_name = isset( $files['tmp_name'][ $i ] ) ? (string) $files['tmp_name'][ $i ] : '';
+			$name     = isset( $files['name'][ $i ] ) ? (string) $files['name'][ $i ] : '';
+			if ( UPLOAD_ERR_OK !== $error || '' === $tmp_name || ! is_uploaded_file( $tmp_name ) ) {
+				return null;
+			}
+
+			$check = wp_check_filetype_and_ext( $tmp_name, $name, $mimes );
+			if ( empty( $check['ext'] ) || empty( $check['type'] ) ) {
+				return null;
+			}
+
+			$uploads[] = array(
+				'filename' => ! empty( $check['proper_filename'] ) ? $check['proper_filename'] : $name,
+				'tmp_name' => $tmp_name,
+				'size'     => (int) filesize( $tmp_name ),
+			);
+		}
+		return $uploads;
+	}
+
+	/**
+	 * A sanitized filename that doesn't clash (case-insensitively) with any
+	 * attachment already written for this send. Two "report.pdf" files would
+	 * otherwise overwrite each other, so the second becomes "report-2.pdf".
+	 *
+	 * @param string   $filename
+	 * @param string[] $existing_paths Paths already written to the temp directory.
+	 */
+	private static function unique_attachment_filename( $filename, array $existing_paths ) {
+		$filename = sanitize_file_name( $filename );
+		if ( '' === $filename ) {
+			$filename = 'attachment';
+		}
+
+		$taken = array_map( 'strtolower', array_map( 'basename', $existing_paths ) );
+		$ext   = pathinfo( $filename, PATHINFO_EXTENSION );
+		$base  = '' === $ext ? $filename : substr( $filename, 0, -( strlen( $ext ) + 1 ) );
+		$ext   = '' === $ext ? '' : '.' . $ext;
+
+		$candidate = $filename;
+		for ( $n = 2; in_array( strtolower( $candidate ), $taken, true ); $n++ ) {
+			$candidate = $base . '-' . $n . $ext;
+		}
+		return $candidate;
+	}
+
+	/** Removes a send's temp files and their throwaway directory. */
+	private static function delete_email_tmp_dir( $tmp_dir, array $paths ) {
+		foreach ( $paths as $path ) {
+			wp_delete_file( $path );
+		}
+		rmdir( $tmp_dir ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_rmdir -- cleaning up the same throwaway per-send temp directory created in send_invoice_email() with wp_mkdir_p(), not a WP filesystem-API-managed location.
 	}
 
 	private function delete_payment( $payment_id ) {

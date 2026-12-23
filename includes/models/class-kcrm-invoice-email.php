@@ -21,6 +21,7 @@ class KCRM_Invoice_Email extends KCRM_Model_Base {
 			'sent_to_email' => '%s',
 			'sent_cc'       => '%s',
 			'sent_bcc'      => '%s',
+			'attachments'   => '%s',
 			'sent_by'       => '%d',
 			'sent_at'       => '%s',
 		);

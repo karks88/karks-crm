@@ -178,6 +178,47 @@ add_filter( 'kcrm_reports_views', function ( $views, $company_id ) {
 
 The filter can run more than once per request but is memoized per company, so keep the `card_number` calculation cheap.
 
+### `kcrm_invoice_email_attachments`
+
+Front-end only. Filters the extra attachments offered in the Email Invoice modal. Each entry becomes a checkbox under "Attachments", below the invoice PDF (which is always attached). When the email is sent, the files for the ticked entries are built and attached alongside the invoice PDF.
+
+```php
+$options = apply_filters( 'kcrm_invoice_email_attachments', array(), $invoice, $customer );
+```
+
+- `$options` (array) — `slug => array( 'label' => string, 'checked' => bool, 'generate' => callable( object $invoice ): array|null )`. `checked` (default `false`) pre-ticks the box. `generate` is called only if the box was ticked, and should return `array( 'filename' => string, 'bytes' => string )` holding the file's name and contents, or `null` if it can't be built. An entry without a usable `label`/`generate` is silently dropped.
+- `$invoice` (object) — the `KCRM_Invoice` row being emailed.
+- `$customer` (object|null) — the invoice's `KCRM_Customer` row.
+
+The filter runs twice: once to render the modal and again when the email is sent. Only slugs the second run returns are generated, so a slug posted for an attachment the modal never offered is ignored. Still, check inside `generate` that the file really belongs to `$invoice`'s customer and company. If a ticked attachment's `generate` returns `null` or invalid data, **the email isn't sent** and the sender sees an error, rather than the customer getting the email without it.
+
+All attachments together (the invoice PDF, add-on files and uploads) are limited to 15 MB, which can be changed with the `kcrm_invoice_email_attachments_max_bytes` filter. Filenames go through `sanitize_file_name()`, and a name that's already taken in the same email gets `-2`, `-3`… added.
+
+Example listener:
+
+```php
+add_filter( 'kcrm_invoice_email_attachments', function ( $options, $invoice, $customer ) {
+    $options['my_addon_statement'] = array(
+        'label'    => __( 'Account statement', 'my-addon' ),
+        'generate' => function ( $invoice ) {
+            return array(
+                'filename' => 'statement.pdf',
+                'bytes'    => My_Addon_PDF::statement_bytes( $invoice->customer_id ),
+            );
+        },
+    );
+    return $options;
+}, 10, 3 );
+```
+
+### `kcrm_invoice_email_upload_mimes`
+
+Filters the file types the Email Invoice modal accepts as uploads. It uses the same `extension regex => MIME type` format as WordPress's `upload_mimes`, and the default is PDF, JPEG, PNG, GIF, WebP, Word (`doc`/`docx`), Excel (`xls`/`xlsx`), CSV and plain text. Uploads are checked with `wp_check_filetype_and_ext()` against this list. They're attached to that one email and then deleted, never added to the Media Library.
+
+```php
+$mimes = apply_filters( 'kcrm_invoice_email_upload_mimes', $mimes );
+```
+
 If you need to customize behavior beyond what the [Appearance](User-Guide#appearance) settings, [CSS classes](CSS-Reference), and the hooks above already allow, that currently requires a code change to the plugin itself (a child customization or a fork). Worth opening an issue describing the specific use case if you hit one of these; targeted `do_action()`/`apply_filters()` calls can be added at the relevant point rather than building out speculative hooks nobody's using yet.
 
 This page will be updated as more hooks are added.

@@ -962,6 +962,31 @@ a.kcrm-card:focus .kcrm-card-arrow {
 	font-size: 13px;
 }
 
+.kcrm-email-attachments {
+	margin: 0 0 14px;
+	padding: 8px 12px;
+	border: 1px solid #dcdcde;
+	border-radius: 3px;
+}
+
+.kcrm-email-attachments legend {
+	padding: 0 4px;
+	font-weight: 600;
+}
+
+.kcrm-email-attachments p {
+	margin: 6px 0;
+}
+
+/* Checkbox rows read as options, not as field labels. */
+.kcrm-email-attachments p > label:has(input[type=checkbox]) {
+	font-weight: normal;
+}
+
+.kcrm-email-attachments input[type=file] {
+	max-width: 100%;
+}
+
 @media (max-width: 768px) {
 	.kcrm-front-login {
 		margin: 24px auto;

@@ -123,6 +123,7 @@ The wp-admin Activity Log screen reuses the chip, filter, day-heading and list c
 | Class | Purpose |
 |---|---|
 | `.kcrm-modal-overlay` | Full-screen dimmed backdrop (Email Invoice modal). |
+| `.kcrm-email-attachments` | The Attachments fieldset in the Email Invoice modal (invoice PDF, add-on checkboxes, file upload). |
 | `.kcrm-modal` | The modal panel itself. |
 
 ## wp-admin (`assets/css/admin.css`)

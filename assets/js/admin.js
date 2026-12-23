@@ -414,6 +414,27 @@
 				$modal.hide();
 			}
 		});
+
+		/*
+		 * Uploads over PHP's post_max_size never reach the server's own
+		 * size check -- PHP discards the whole POST, so the page just reloads
+		 * with no notice and no email. Catch that here before submitting.
+		 */
+		$('#kcrm-email-form').on('submit', function (e) {
+			var maxBytes = parseInt($(this).data('kcrm-max-bytes'), 10);
+			var input = document.getElementById('email_files');
+			var total = 0;
+			if (!maxBytes || !input || !input.files) {
+				return;
+			}
+			for (var i = 0; i < input.files.length; i++) {
+				total += input.files[i].size;
+			}
+			if (total > maxBytes) {
+				e.preventDefault();
+				window.alert($(this).data('kcrm-too-large'));
+			}
+		});
 	});
 
 	$(function () {
